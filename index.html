@@ -212,8 +212,8 @@
 		tz = parseInt($('#timeZone').val());
 		$('#time').html(formatDate(new Date()))}
 			,1000);
-		// zz for testing when document's ready !!!!
-		// startMeterValue(meterValueSecInterval*1000);
+		//zz for testing when document's ready !!!!
+		// startMeterValue(meterValueSecInterval*1000, true);
 			
 		window.onmousemove = logMouseMove;
 
@@ -634,8 +634,10 @@
 	var startMeterIntervalObj = null;
 	var meterValueSecInterval = 5;
 	var G_MeterValuSampling = new MeterValueSampling();
-	function startMeterValue(interval){
-		if(!_websocket) {
+	var G_MeterValueDebug = false;
+	function startMeterValue(interval, forDebuging = false){
+		G_MeterValueDebug = forDebuging;
+		if(!_websocket && !G_MeterValueDebug) {
 			alert('_websocket is null !!!');
 			return;
 		}
@@ -763,7 +765,10 @@
         // ],
         // "transactionId": Number.parseInt($('#meterValueTransaction').val()),
         // }]);
-        _websocket.send(MV);
+		if(!G_MeterValueDebug)
+        	_websocket.send(MV);
+		else
+			console.log(MV);
 
     });
     $('#heartbeat').click(function () {
