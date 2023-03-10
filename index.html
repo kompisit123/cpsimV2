@@ -531,20 +531,7 @@
 	
 	function startTransaction(){
 		onAction();
-		
-		sessionStorage.setItem('LastAction', "startTransaction");
-		$('.indicator').hide();
-        $('#green').show();
-        connector_locked = true;
-        logMsg("Connector status changed to: " + connector_locked);
-        var strtT = JSON.stringify([2, id, "StartTransaction", {
-            "connectorId": parseInt(connectorId),
-            "idTag": idTag,
-            "timestamp": formatDate(new Date()),
-            "meterStart": 0,
-            "reservationId": 0
-        }]);
-        _websocket.send(strtT);
+		startMeterValue(meterValueSecInterval*1000);
 	}
 	
 	function stopTransaction(transaction_id = false){
@@ -769,6 +756,7 @@
         // ],
         // "transactionId": Number.parseInt($('#meterValueTransaction').val()),
         // }]);
+		console.log(MV);
 		if(!G_MeterValueDebug)
         	_websocket.send(MV);
 		else
