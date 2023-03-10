@@ -13,7 +13,11 @@
     <script src="https://unpkg.com/babel-standalone@6.15.0/babel.min.js"></script>
 	<link rel="stylesheet" type="text/css" href="assets/css/tabtastic.css">
 	<link rel="stylesheet" type="text/css" href="assets/css/main.css">
-    
+    <style>
+		p {
+			color: white;
+		}
+	</style>
 </head>
 <body>
 
@@ -35,7 +39,7 @@
 	<div class="indicator" id="blue">Booting</div>
 </div>
 
-<div> <span>Time: </span><span id="time"></span></div>
+<div> <span style="color:white;">Time: </span><span style="color:white;" id="time"></span></div>
 <div id="root_time"></div>
 <ul class="tabset_tabs">
 
@@ -723,30 +727,30 @@
 						{
 							"context":"Sample.Periodic",
 							"measurand":"SoC",
-							"value": dataValue.SoC
+							"value": String(dataValue.SoC)
 						},
 						{	"context":"Sample.Periodic",
 							"measurand":"Voltage",
-							"value": dataValue.Voltage
+							"value": String(dataValue.Voltage)
 						},
 						{	"context":"Sample.Periodic",
 							"measurand":"Current.Import",
-							"value": dataValue.CurrentImport
+							"value": String(dataValue.CurrentImport)
 						},
 						{	
 							"context":"Sample.Periodic",
 							"measurand":"Energy.Active.Import.Register",
-							"value": dataValue.EnergyActive
+							"value": String(dataValue.EnergyActive)
 						},
 						{	
 							"context":"Sample.Periodic",
 							"measurand":"Power.Active.Import",
-							"value": dataValue.PowerActive
+							"value": String(dataValue.PowerActive)
 						},
 						{
 							"context":"Sample.Periodic",
 							"measurand":"Power.Offered",
-							"value": dataValue.PowerOffered
+							"value": String(dataValue.PowerOffered)
 						}
 					]
 				}]}]);
