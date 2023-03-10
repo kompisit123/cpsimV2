@@ -111,6 +111,51 @@
 
 <script>
 
+	class MeterValueSampling {
+		SoC = 0;
+		Voltage = 412;
+		CurrentImport = 83;
+		EnergyActive = 556800;
+		PowerActive = 34196;
+		PowerOffered = 34350;
+
+		constructor() {
+		}
+
+		getMeterSampledValue() {
+			return {
+				SoC: this.SoC,
+				Voltage: this.Voltage,
+				CurrentImport: this.CurrentImport,
+				EnergyActive: this.EnergyActive,
+				PowerActive: this.PowerActive,
+				PowerOffered: this.PowerOffered,
+			};
+		}
+
+		updateMeterSampledValue() {
+			if(this.SoC < 100) {
+				var randGap1 = Math.random() * 4;
+				var randGap2 = Math.random() * 3;
+
+				this.Voltage = 412 - randGap1;
+				this.CurrentImport = 83 - randGap2;
+				this.PowerActive = this.Voltage * this.CurrentImport;
+				this.EnergyActive = this.EnergyActive + ( this.PowerActive * meterValueSecInterval / 3600 / 1000 );
+
+				this.SoC = (this.SoC + 0.5 < 100) ? this.SoC + 0.5 : 100;
+			}
+		}
+
+		resetMeterSampledValue() {
+			this.SoC = 0;
+			this.Voltage = 412;
+			this.CurrentImport = 83;
+			this.PowerActive = 34196;
+			this.PowerOffered = 34350;
+		}
+	}
+
 	var tz;
 	var idTag = $('#idTag').val();
 	var connectorId = $('#connectorId').val();
@@ -167,6 +212,8 @@
 		tz = parseInt($('#timeZone').val());
 		$('#time').html(formatDate(new Date()))}
 			,1000);
+		// zz
+		// startMeterValue(meterValueSecInterval*1000);
 			
 		window.onmousemove = logMouseMove;
 
@@ -362,6 +409,11 @@
 						const strTransactionId = JSON.stringify(TransactionId);
 						$('#TransToStp').val(strTransactionId);						
 						//logMsg(TransactionId);
+
+						//zz
+						startMeterValue(meterValueSecInterval*1000);
+						//zz
+
 					}
 					logMsg("Response recieved successfully!");
 					
@@ -521,6 +573,10 @@
 		}
 
         _websocket.send(stpT);
+		if(startMeterIntervalObj != null) {
+			clearInterval(startMeterIntervalObj);
+			startMeterIntervalObj = null;
+		}
 	}
 	
 	function getConfiguration(){
@@ -573,6 +629,29 @@
 		sessionStorage.setItem('LastAction', "Heartbeat");
         var HB = JSON.stringify([2, id, "Heartbeat", {}]);
         _websocket.send(HB);
+    }
+
+	var startMeterIntervalObj = null;
+	var meterValueSecInterval = 5;
+	var G_MeterValuSampling = new MeterValueSampling();
+	function startMeterValue(interval){
+		if(!_websocket) {
+			alert('_websocket is null !!!');
+			return;
+		}
+
+		if(startMeterIntervalObj != null) {
+			alert('startMeterIntervalObj is not null !!!');
+			return;
+		}
+
+		G_MeterValuSampling.resetMeterSampledValue();
+		startMeterIntervalObj = setInterval(send_metervalue,interval);
+	}
+
+	function send_metervalue() {
+		//zz
+		$('#mv').click();
     }
 
 	function getConnecting(){
@@ -628,7 +707,9 @@
     });
 
     $('#mv').click(function () {
-	onAction();
+		onAction();
+		G_MeterValuSampling.updateMeterSampledValue();
+		var dataValue = G_MeterValuSampling.getMeterSampledValue();
 		sessionStorage.setItem('LastAction', "MeterValues");
 		var MV = JSON.stringify([2, id, "MeterValues", {
 			"connectorId":1,
@@ -640,30 +721,30 @@
 						{
 							"context":"Sample.Periodic",
 							"measurand":"SoC",
-							"value":"67"
+							"value": dataValue.SoC
 						},
 						{	"context":"Sample.Periodic",
 							"measurand":"Voltage",
-							"value":"412"
+							"value": dataValue.Voltage
 						},
 						{	"context":"Sample.Periodic",
 							"measurand":"Current.Import",
-							"value":"83"
+							"value": dataValue.CurrentImport
 						},
 						{	
 							"context":"Sample.Periodic",
 							"measurand":"Energy.Active.Import.Register",
-							"value":"296800"
+							"value": dataValue.EnergyActive
 						},
 						{	
 							"context":"Sample.Periodic",
 							"measurand":"Power.Active.Import",
-							"value":"34350"
+							"value": dataValue.PowerActive
 						},
 						{
 							"context":"Sample.Periodic",
 							"measurand":"Power.Offered",
-							"value":"34350"
+							"value": dataValue.PowerOffered
 						}
 					]
 				}]}]);
