@@ -259,6 +259,8 @@ function wsConnect() {
                         //TransactionID
                         var remStp = JSON.stringify([3, id, { "status": "Accepted" }]);
                         _websocket.send(remStp);
+                        // var stop_id = (JSON.parse(msg.data)[3].transactionId);
+                        // stopTransaction();
                         var stop_id = (JSON.parse(msg.data)[3].transactionId);
                         stopTransaction(stop_id);
                         $('.indicator').hide();
@@ -358,7 +360,8 @@ function startTransaction() {
     $('#green').show();
     connector_locked = true;
     logMsg("Connector status changed to: " + connector_locked);
-    var strtT = JSON.stringify([2, id, "StartTransaction", {
+    // var strtT = JSON.stringify([2, id, "StartTransaction", {
+    var strtT = JSON.stringify([2, 2, "StartTransaction", {
         "connectorId": connectorId,
         "idTag": idTag,
         "timestamp": formatDate(new Date()),
@@ -384,7 +387,7 @@ function stopTransaction(transaction_id = false) {
         ssid = $('#TransToStp').val();
     }
     var stpT = JSON.stringify([2, id, "StopTransaction", {
-        "transactionId": parseInt(ssid),
+        "transactionId": parseInt($('#TransToStp').val()),
         "idTag": idTag,
         "timestamp": formatDate(new Date()),
         "meterStop": 20
