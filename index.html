@@ -29,7 +29,22 @@
 <button id="stop">Stop Transaction</button>
 <button id="heartbeat">Heartbeat</button>
 <button id="mv">Meter Values</button>
-<button id="status">Status Notification</button>
+
+<div style="display: flex; align-items: center;">
+  <select id="status_type">
+	<option value="Available">Available</option>
+	<option value="Preparing">Preparing</option>
+	<option value="Charging">Charging</option>
+	<option value="SuspendedEVSE">SuspendedEVSE</option>
+	<option value="SuspendedEV">SuspendedEV</option>
+	<option value="Finishing">Finishing</option>
+	<option value="Finishing">Reserved</option>
+	<option value="Finishing">Unavailable</option>
+	<option value="Finishing">Faulted</option>
+  </select>
+  <button id="status">Status Notification</button>
+</div>
+
 <button id="data_transfer">Data Tranfer</button>
 
 <div>
@@ -521,8 +536,8 @@
 							}
 
 							if (ddata[3].requestedMessage === "StatusNotification") {
-								console.log("STN");
 								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								statusNoti(status_type);
 								//var GC = JSON.stringify([3, id, {}]);
 								// var SN = JSON.stringify([2, id, "StatusNotification", {
 							// 	"connectorId": 1,
@@ -703,6 +718,20 @@
 		setInterval(send_heartbeat,interval);
 	}
 
+	function statusNoti(status){
+		var SN = JSON.stringify([2, id, "StatusNotification", {
+            "connectorId": 1,
+            "status": status.value,
+            "errorCode": "NoError",
+            "info": "",		   
+			"timestamp": formatDate(new Date()).toString,
+            "vendorId": "",
+            "vendorErrorCode": ""		
+        }]);
+        _websocket.send(SN);
+	}
+
+
 	function send_heartbeat() {
 		sessionStorage.setItem('LastAction', "Heartbeat");
         var HB = JSON.stringify([2, id, "Heartbeat", {}]);
@@ -843,19 +872,7 @@
     });
 
     $('#status').click(function () {
-	onAction();
-	sessionStorage.setItem('LastAction', "StatusNotification");
-        var SN = JSON.stringify([2, id, "StatusNotification", {
-            "connectorId": 1,
-            "status": "Available",
-            "errorCode": "NoError",
-            "info": "",		   
-			"timestamp": formatDate(new Date()).toString,
-            "vendorId": "",
-            "vendorErrorCode": ""		
-        }]);
-        _websocket.send(SN);
-
+		statusNoti(status_type);
     });
 
     $('#data_transfer').click(function () {
