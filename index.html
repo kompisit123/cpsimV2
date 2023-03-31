@@ -538,17 +538,6 @@
 							if (ddata[3].requestedMessage === "StatusNotification") {
 								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
 								statusNoti(status_type);
-								//var GC = JSON.stringify([3, id, {}]);
-								// var SN = JSON.stringify([2, id, "StatusNotification", {
-							// 	"connectorId": 1,
-							// 	"status": "Available",
-							// 	"errorCode": "NoError",
-							// 	"info": "",
-							// 	"timestamp": formatDate(new Date()),
-							// 	"vendorId": "",
-							// 	"vendorErrorCode": ""
-							// }]);
-                               //_websocket.send(GC);
 								_websocket.send(TrigerM);
 								break;	
 							}
