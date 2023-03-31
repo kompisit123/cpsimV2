@@ -504,11 +504,9 @@
 							}
 
 							if (ddata[3].requestedMessage === "Heartbeat") {
-								console.log("STN");
 								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
-								var GC = JSON.stringify([3, id, {}]);
-                               //_websocket.send(GC);
 								_websocket.send(TrigerM);
+								send_heartbeat()
 								break;	
 							}
 
@@ -525,7 +523,7 @@
 							if (ddata[3].requestedMessage === "StatusNotification") {
 								console.log("STN");
 								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
-								var GC = JSON.stringify([3, id, {}]);
+								//var GC = JSON.stringify([3, id, {}]);
 								// var SN = JSON.stringify([2, id, "StatusNotification", {
 							// 	"connectorId": 1,
 							// 	"status": "Available",
@@ -848,13 +846,13 @@
 	onAction();
 	sessionStorage.setItem('LastAction', "StatusNotification");
         var SN = JSON.stringify([2, id, "StatusNotification", {
-            "connectorId": connectorId,
+            "connectorId": 1,
             "status": "Available",
             "errorCode": "NoError",
-            "info": "",
-            "timestamp": formatDate(new Date()),
+            "info": "",		   
+			"timestamp": formatDate(new Date()).toString,
             "vendorId": "",
-            "vendorErrorCode": ""
+            "vendorErrorCode": ""		
         }]);
         _websocket.send(SN);
 
