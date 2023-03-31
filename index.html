@@ -394,8 +394,6 @@
 					if(payload.idTagInfo != null && payload.transactionId != null) {
 						ddata = ddata[2];
 						//logMsg("Data exchange successful!");
-
-						
 						var array = $.map(ddata, function (value, index) {
 							return [value];
 						});
@@ -432,6 +430,7 @@
                     logMsg((JSON.parse(msg.data))[2]);
 					logMsg((msg.data));
                     id = (JSON.parse(msg.data))[1];
+					console.log(ddata[3].requestedMessage)
                     switch (ddata[2]) {
                         case "Reset":
                             //Reset type SOFT, HARD
@@ -474,7 +473,73 @@
                             //connectorId
                             var CCache = JSON.stringify([3, id, {"status": "Accepted"}]);
                             _websocket.send(CCache);
-                            break;		
+                            break;	
+						case "TriggerMessage": 
+
+							if (ddata[3].requestedMessage === "BootNotification") {
+								console.log("STN");
+								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								var GC = JSON.stringify([3, id, {}]);
+                               //_websocket.send(GC);
+								_websocket.send(TrigerM);
+								break;	
+							}
+
+							if (ddata[3].requestedMessage === "DiagnosticsStatusNotification") {
+								console.log("STN");
+								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								var GC = JSON.stringify([3, id, {}]);
+                               //_websocket.send(GC);
+								_websocket.send(TrigerM);
+								break;	
+							}
+
+							if (ddata[3].requestedMessage === "FirmwareStatusNotification") {
+								console.log("STN");
+								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								var GC = JSON.stringify([3, id, {}]);
+                               //_websocket.send(GC);
+								_websocket.send(TrigerM);
+								break;	
+							}
+
+							if (ddata[3].requestedMessage === "Heartbeat") {
+								console.log("STN");
+								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								var GC = JSON.stringify([3, id, {}]);
+                               //_websocket.send(GC);
+								_websocket.send(TrigerM);
+								break;	
+							}
+
+
+							if (ddata[3].requestedMessage === "MeterValues") {
+								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+							// 	var GC = JSON.stringify([3, id, {}]);
+                            //    //_websocket.send(GC);
+								_websocket.send(TrigerM);
+								send_metervalue()
+								break;	
+							}
+
+							if (ddata[3].requestedMessage === "StatusNotification") {
+								console.log("STN");
+								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								var GC = JSON.stringify([3, id, {}]);
+								// var SN = JSON.stringify([2, id, "StatusNotification", {
+							// 	"connectorId": 1,
+							// 	"status": "Available",
+							// 	"errorCode": "NoError",
+							// 	"info": "",
+							// 	"timestamp": formatDate(new Date()),
+							// 	"vendorId": "",
+							// 	"vendorErrorCode": ""
+							// }]);
+                               //_websocket.send(GC);
+								_websocket.send(TrigerM);
+								break;	
+							}
+	
 						case "GetConfiguration": 
                             //connectorId
                             var GC = JSON.stringify([3, id, {}]);
@@ -765,21 +830,7 @@
 						}
 					]
 				}]}]);
-        // var MV = JSON.stringify([2, id, "MeterValues", {
-        //     "connectorId": 1,
-        //     "meterValue": [
-        //     {
-        //       "sampledValue": [
-        //         {
-        //           "unit": $('#meterValueUnit').val(),
-        //           "value": $('#meterValue').val(),
-        //         },
-        //       ],
-        //       "timestamp": new Date(),
-        //     },
-        // ],
-        // "transactionId": Number.parseInt($('#meterValueTransaction').val()),
-        // }]);
+
 		console.log(MV);
 		if(!G_MeterValueDebug)
         	_websocket.send(MV);
