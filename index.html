@@ -403,6 +403,7 @@
                 var ddata = (JSON.parse(msg.data));
                                
                 if(c==1){
+					console.log("TTTTTT")
 					var hb_interval = handleData(ddata);
 					sessionStorage.setItem("Confriguration",hb_interval);
 					startHB(hb_interval*1000);
@@ -454,7 +455,7 @@
                     logMsg((JSON.parse(msg.data))[2]);
 					logMsg((msg.data));
                     id = (JSON.parse(msg.data))[1];
-					console.log(ddata[3].requestedMessage)
+					//console.log(ddata[3].requestedMessage)
                     switch (ddata[2]) {
                         case "Reset":
                             //Reset type SOFT, HARD
@@ -675,10 +676,9 @@
 	function handleData(data, request = false){
 		var lastAction = getLastAction();
 		if(lastAction = "BootNotification"){
-			data = data[2];
-			// TODO: revert heartbeat to data.interval
+			
 			heartbeat_interval = 10;	
-			// console.log('data.interval', data.interval);
+			//console.log('data.interval', data.interval);
 			return heartbeat_interval;
 		}else if(lastAction = "StartTransaction"){
 			return "StartTransaction";
