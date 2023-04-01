@@ -20,18 +20,27 @@
 	</style>
 </head>
 <body>
-
+<label style="color: white; white-space: nowrap; margin-right: 10px;">PEA ChargePoint</label>
 <button id="connect">Connect</button>
 <button id="send">Authorize</button>
-<input id="connectorId" type="text" placeholder="connectorId" value="2"/>
-<button id="start">Start Transaction</button>
-<input id ="TransToStp" type="text" placeholder="Transaction to stop" value=""/>
+
+<div style="display: flex; align-items: center;">
+	<label for="connectorId" style="color: white; white-space: nowrap; margin-right: 10px;">Connector ID:</label>
+	<input id="connectorId" style="border-radius: 10px; margin-right: 10px;" type="text" placeholder="connectorId" value="2" />
+	<button id="start">Start Transaction</button>
+</div>
+
+<div style="display: flex; align-items: center;">
+	<input id ="TransToStp" style="border-radius: 10px; margin-right: 10px;" type="text" placeholder="Transaction to stop" value=""/>
 <button id="stop">Stop Transaction</button>
+</div>
+
 <button id="heartbeat">Heartbeat</button>
 <button id="mv">Meter Values</button>
 
 <div style="display: flex; align-items: center;">
-  <select id="status_type">
+  <label for="connectorId" style="color: white; white-space: nowrap; margin-right: 10px;">Connector Status:</label>
+  <select id="status_type" style="border-radius: 10px; margin-right: 10px;">
 	<option value="Available">Available</option>
 	<option value="Preparing">Preparing</option>
 	<option value="Charging">Charging</option>
@@ -42,7 +51,7 @@
 	<option value="Finishing">Unavailable</option>
 	<option value="Finishing">Faulted</option>
   </select>
-  <button id="status">Status Notification</button>
+  <button id="status" style="border-radius: 10px; background-color: rgb(5, 160, 90);" >Status Notification</button>
 </div>
 
 <button id="data_transfer">Data Tranfer</button>
@@ -66,7 +75,7 @@
 <div id="tab1" class="tabset_content">
   <h2 class="tabset_label"></h2>
       <form>
-		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="ws://localhost:8081/ocpp"/>
+		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="ws://localhost:3022/ocpp"/>
 		<span>Id CP</span><input id="CP" type="text" placeholder="Id CP" value="sim33"/>
 		<span>Time Zone</span><input id="timeZone" type="text" placeholder="Time Zone" value="0"/>
 		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value=""/>
@@ -709,7 +718,7 @@
 
 	function statusNoti(status){
 		var SN = JSON.stringify([2, id, "StatusNotification", {
-            "connectorId": 1,
+            "connectorId": parseInt(connectorId),
             "status": status.value,
             "errorCode": "NoError",
             "info": "",		   
