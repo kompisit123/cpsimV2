@@ -220,7 +220,7 @@
 		meterSerialNumber = $('#meterSerialNumber').val();
 		datatrasfer = $('#datatrasfer').val();
 	}
-	
+
 	try{ //if (sessionStorage.getItem("TransactionId") !== undefined) {}else{}
 		for(var i = 0; i<JSON.parse(sessionStorage.getItem("TransactionId")).length; i++){		
 			if (JSON.parse(sessionStorage.getItem("TransactionId"))[i] == null){
@@ -648,7 +648,8 @@
             "transactionId": parseInt(ssid),
             "timestamp": formatDate(new Date()),
             "meterStop": 20,
-            "idTag": idTag
+            "idTag": idTag,
+			"reason":"Remote"
         }]);
 
 		var arr = JSON.parse(sessionStorage.getItem("TransactionId"));
