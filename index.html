@@ -78,9 +78,9 @@
 		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="ws://localhost:3022/ocpp"/>
 		<span>Id CP</span><input id="CP" type="text" placeholder="Id CP" value="sim33"/>
 		<span>Time Zone</span><input id="timeZone" type="text" placeholder="Time Zone" value="0"/>
-		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value=""/>
+		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value="AABBCCDDEEFFGGHH"/>
 		
-		<span>meterStart</span><input id="meterStart" type="text" placeholder="meterStart" value=""/>
+		<span>meterStart</span><input id="meterStart" type="text" placeholder="meterStart" value="1"/>
 		<span>reservationId</span><input id="reservationId" type="text" placeholder="reservationId" value=""/>
 		<span>meterStop</span><input id="meterStop" type="text" placeholder="meterStop" value=""/>
 		<span>transactionData</span><input id="transactionData" type="text" placeholder="transactionData" value=""/>
@@ -820,8 +820,8 @@
 		var dataValue = G_MeterValuSampling.getMeterSampledValue();
 		sessionStorage.setItem('LastAction', "MeterValues");
 		var MV = JSON.stringify([2, id, "MeterValues", {
-			"connectorId":2,
-			"transactionId":0,
+			"connectorId": parseInt($('#connectorId').val()),
+			"transactionId": parseInt($('#TransToStp').val()),
 			"meterValue":[
 				{
 					"timestamp":new Date(),
