@@ -36,6 +36,10 @@
 </div>
 
 <button id="heartbeat">Heartbeat</button>
+<div  style ="text-align:center;">
+	<label id="meterkwh" style="color: #ffffff; font-size: 30px; text-align: center;">--------</label>
+	<label id="meterkwh" style="color: #ffffff; font-size: 30px; text-align: center;">Wh</label>
+</div>
 <button id="mv">Meter Values</button>
 
 <div style="display: flex; align-items: center;">
@@ -80,9 +84,9 @@
 		<span>Time Zone</span><input id="timeZone" type="text" placeholder="Time Zone" value="0"/>
 		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value="AABBCCDDEEFFGGHH"/>
 		
-		<span>meterStart</span><input id="meterStart" type="text" placeholder="meterStart" value="1"/>
+		<span>meterStart(kWh)</span><input id="meterStart" type="text" placeholder="meterStart" value="2600"/>
 		<span>reservationId</span><input id="reservationId" type="text" placeholder="reservationId" value=""/>
-		<span>meterStop</span><input id="meterStop" type="text" placeholder="meterStop" value=""/>
+		<span>meterStop(kWh)</span><input id="meterStop" type="text" placeholder="meterStop" value="2800"/>
 		<span>transactionData</span><input id="transactionData" type="text" placeholder="transactionData" value=""/>
 		<span>chargePointVendor</span><input id="chargePointVendor" type="text" placeholder="chargePointVendor" value=""/>
 		<span>chargePointModel</span><input id="chargePointModel" type="text" placeholder="chargePointModel" value=""/>
@@ -377,6 +381,10 @@
 
     function wsConnect() {
 
+	var dataValue = G_MeterValuSampling.getMeterSampledValue();
+	var valmeter = dataValue.EnergyActive
+    document.getElementById("meterkwh").innerHTML = valmeter;
+
         var wsurl = $('#endp').val();
         var CP = $('#CP').val();
 
@@ -622,18 +630,26 @@
 
 		logMsg("Connector status changed to: " + connector_locked);
 
+		var dataValue = G_MeterValuSampling.getMeterSampledValue();
+		var valmeter = dataValue.EnergyActive
+        document.getElementById("meterkwh").innerHTML = valmeter;
+
 		var strtT = JSON.stringify([2, id, "StartTransaction", {
 			"connectorId": parseInt(connectorId),
 			"idTag": idTag,
 			"timestamp": new Date(),
-			"meterStart": 0,
+			"meterStart": parseInt(dataValue.EnergyActive),  
 			"reservationId": 0
 		}]);
 		_websocket.send(strtT);
 	}
 	
 	function stopTransaction(transaction_id = false){
-		
+
+		var dataValue = G_MeterValuSampling.getMeterSampledValue();
+		var valmeter = dataValue.EnergyActive
+        document.getElementById("meterkwh").innerHTML = valmeter;
+	
 		sessionStorage.setItem('LastAction', "stopTransaction");// zz	
 		transaction_id == false ? ssid = sessionStorage.getItem('TransactionId') : ssid = transaction_id;
         $('.indicator').hide();
@@ -647,7 +663,7 @@
         var stpT = JSON.stringify([2, id, "StopTransaction",{
             "transactionId": parseInt(ssid),
             "timestamp": formatDate(new Date()),
-            "meterStop": 20,
+            "meterStop": parseInt(dataValue.EnergyActive), 
             "idTag": idTag,
 			"reason":"Remote"
         }]);
@@ -818,6 +834,8 @@
 		onAction();
 		G_MeterValuSampling.updateMeterSampledValue();
 		var dataValue = G_MeterValuSampling.getMeterSampledValue();
+		var valmeter = dataValue.EnergyActive
+        document.getElementById("meterkwh").innerHTML = valmeter;
 		sessionStorage.setItem('LastAction', "MeterValues");
 		var MV = JSON.stringify([2, id, "MeterValues", {
 			"connectorId": parseInt($('#connectorId').val()),
