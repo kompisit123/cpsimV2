@@ -173,7 +173,7 @@
 				this.Voltage = 412 - randGap1;
 				this.CurrentImport = 83 - randGap2;
 				this.PowerActive = this.Voltage * this.CurrentImport;
-				this.EnergyActive = this.EnergyActive + ( this.PowerActive * meterValueSecInterval / 3.6);
+				this.EnergyActive = this.EnergyActive + ( this.PowerActive * meterValueSecInterval / 3600);
 
 				this.SoC = (this.SoC + 0.5 < 100) ? this.SoC + 0.5 : 100;
 			}
