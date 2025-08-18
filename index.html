@@ -38,7 +38,7 @@
 <button id="heartbeat">Heartbeat</button>
 <div  style ="text-align:center;">
 	<label id="meterkwh" style="color: #ffffff; font-size: 30px; text-align: center;">--------</label>
-	<label id="meterkwh" style="color: #ffffff; font-size: 30px; text-align: center;">Wh</label>
+	<label id="meterunit" style="color: #ffffff; font-size: 30px; text-align: center;">Wh</label>
 </div>
 <button id="mv">Meter Values</button>
 
@@ -51,14 +51,14 @@
 	<option value="SuspendedEVSE">SuspendedEVSE</option>
 	<option value="SuspendedEV">SuspendedEV</option>
 	<option value="Finishing">Finishing</option>
-	<option value="Finishing">Reserved</option>
-	<option value="Finishing">Unavailable</option>
-	<option value="Finishing">Faulted</option>
+	<option value="Reserved">Reserved</option>
+	<option value="Unavailable">Unavailable</option>
+	<option value="Faulted">Faulted</option>
   </select>
   <button id="status" style="border-radius: 10px; background-color: rgb(5, 160, 90);" >Status Notification</button>
 </div>
 
-<button id="data_transfer">Data Tranfer</button>
+<button id="data_transfer">Data Transfer</button>
 
 <div>
     <div  class="indicator" id="red">Disconnect</div>
@@ -79,10 +79,10 @@
 <div id="tab1" class="tabset_content">
   <h2 class="tabset_label"></h2>
       <form>
-		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="ws://localhost:3022/ocpp"/>
-		<span>Id CP</span><input id="CP" type="text" placeholder="Id CP" value="sim33"/>
+		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="wss://homecharger.peatech.space/ocpp"/>
+		<span>Id CP</span><input id="CP" type="text" placeholder="Id CP" value="111111"/>
 		<span>Time Zone</span><input id="timeZone" type="text" placeholder="Time Zone" value="0"/>
-		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value="AABBCCDDEEFFGGHH"/>
+		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value="ABC123456"/>
 		
 		<span>meterStart(kWh)</span><input id="meterStart" type="text" placeholder="meterStart" value="2600"/>
 		<span>reservationId</span><input id="reservationId" type="text" placeholder="reservationId" value=""/>
@@ -555,6 +555,7 @@
 
 							if (ddata[3].requestedMessage === "StatusNotification") {
 								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
+								var status_type = $('#status_type').val();
 								statusNoti(status_type);
 								_websocket.send(TrigerM);
 								break;	
@@ -662,9 +663,9 @@
 		ssid = $('#TransToStp').val();
         var stpT = JSON.stringify([2, id, "StopTransaction",{
             "transactionId": parseInt(ssid),
-            "timestamp": formatDate(new Date()),
+            "timestamp": new Date(),
             "meterStop": parseInt(dataValue.EnergyActive), 
-            "idTag": idTag,
+            // "idTag": idTag,
 			"reason":"Remote"
         }]);
 
@@ -692,12 +693,12 @@
 	
 	function handleData(data, request = false){
 		var lastAction = getLastAction();
-		if(lastAction = "BootNotification"){
+		if(lastAction == "BootNotification"){
 			
 			heartbeat_interval = 10;	
 			//console.log('data.interval', data.interval);
 			return heartbeat_interval;
-		}else if(lastAction = "StartTransaction"){
+		}else if(lastAction == "StartTransaction"){
 			return "StartTransaction";
 		}else if (1==2){
 			alert("else");
@@ -736,7 +737,7 @@
 	function statusNoti(status){
 		var SN = JSON.stringify([2, id, "StatusNotification", {
             "connectorId": parseInt(connectorId),
-            "status": status.value,
+            "status": status,
             "errorCode": "NoError",
             "info": "",		   
 			"timestamp": formatDate(new Date()).toString,
@@ -865,7 +866,8 @@
 						{	
 							"context":"Sample.Periodic",
 							"measurand":"Power.Active.Import",
-							"value": String(dataValue.PowerActive)
+							"value": String(dataValue.PowerActive),
+							"unit":"W"
 						},
 						{
 							"context":"Sample.Periodic",
@@ -889,6 +891,7 @@
     });
 
     $('#status').click(function () {
+		var status_type = $('#status_type').val();
 		statusNoti(status_type);
     });
 
