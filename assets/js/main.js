@@ -167,6 +167,7 @@ var start_id = "";
 var possible = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 var id = randomId();
 var _websocket = null;
+var heartbeatIntervalObj = null;
 
 var connector_locked = false;
 
@@ -185,8 +186,10 @@ function wsConnect() {
 
     if (_websocket) {
         $('#red').show();
+        stopHB();
         _websocket.close(3001);
     } else {
+        c = 0;
         _websocket = new WebSocket(wsurl + "" + CP, ["ocpp1.6", "ocpp1.5"]);
         _websocket.onopen = function (authorizationData) {
             sessionStorage.setItem('connecting', null);
@@ -205,8 +208,10 @@ function wsConnect() {
 
             if (c == 1) {
                 var hb_interval = handleData(ddata);
-                sessionStorage.setItem("Confriguration", hb_interval);
-                startHB(hb_interval * 1000);
+                if (hb_interval) {
+                    sessionStorage.setItem("Confriguration", hb_interval);
+                    startHB(hb_interval * 1000);
+                }
             }
 
             if (ddata[0] === 3) {
@@ -314,6 +319,7 @@ function wsConnect() {
 
         _websocket.onclose = function (evt) {
             $('#connect').text('Connect').css('background', '#369');
+            stopHB();
             if (evt.code == 3001) {
                 logMsg('ws closed');
                 _websocket = null;
@@ -416,11 +422,12 @@ function getConfiguration() {
 
 function handleData(data, request = false) {
     var lastAction = getLastAction();
-    if (lastAction = "BootNotification") {
-        data = data[2];
-        heartbeat_interval = data.interval;
-        return heartbeat_interval;
-    } else if (lastAction = "StartTransaction") {
+    if (lastAction == "BootNotification") {
+        if (data[0] === 3 && data[2] && data[2].status === "Accepted" && data[2].interval) {
+            return parseInt(data[2].interval, 10);
+        }
+        return null;
+    } else if (lastAction == "StartTransaction") {
         return "StartTransaction";
     } else if (1 == 2) {
         alert("else");
@@ -454,10 +461,24 @@ function BootNotification() {
 }
 
 function startHB(interval) {
-    setInterval(send_heartbeat, interval);
+    stopHB();
+    if (!interval || interval <= 0) {
+        return;
+    }
+    heartbeatIntervalObj = setInterval(send_heartbeat, interval);
+}
+
+function stopHB() {
+    if (heartbeatIntervalObj != null) {
+        clearInterval(heartbeatIntervalObj);
+        heartbeatIntervalObj = null;
+    }
 }
 
 function send_heartbeat() {
+    if (!_websocket || _websocket.readyState !== WebSocket.OPEN) {
+        return;
+    }
     sessionStorage.setItem('LastAction', "Heartbeat");
     var HB = JSON.stringify([2, id, "Heartbeat", {}]);
     _websocket.send(HB);
