@@ -22,12 +22,12 @@
 <body>
 <label style="color: white; white-space: nowrap; margin-right: 10px;">PEA ChargePoint</label>
 <button id="connect">Connect</button>
-<button id="send">Authorize</button>
+<button id="send" style="display: none;">Authorize</button>
 
 <div style="display: flex; align-items: center;">
 	<label for="connectorId" style="color: white; white-space: nowrap; margin-right: 10px;">Connector ID:</label>
 	<input id="connectorId" style="border-radius: 10px; margin-right: 10px;" type="text" placeholder="connectorId" value="2" />
-	<button id="start">Start Transaction</button>
+	<button id="start" style="display: none;">Start Transaction</button>
 </div>
 
 <div style="display: flex; align-items: center;">
@@ -35,30 +35,68 @@
 <button id="stop">Stop Transaction</button>
 </div>
 
-<button id="heartbeat">Heartbeat</button>
-<div  style ="text-align:center;">
-	<label id="meterkwh" style="color: #ffffff; font-size: 30px; text-align: center;">--------</label>
-	<label id="meterunit" style="color: #ffffff; font-size: 30px; text-align: center;">Wh</label>
+<button id="heartbeat" style="display: none;">Heartbeat</button>
+<div style="display: flex; align-items: center; margin: 10px 0;">
+	<label style="color: white; white-space: nowrap; margin-right: 10px;">Charging Power (kW):</label>
+	<input id="chargingPower" style="border-radius: 10px; margin-right: 20px; width: 80px;" type="number" value="50" min="1" max="350" />
+	<label style="color: white; white-space: nowrap; margin-right: 10px;">Initial SoC (%):</label>
+	<input id="initialSoC" style="border-radius: 10px; width: 80px;" type="number" value="10" min="0" max="100" />
 </div>
-<button id="mv">Meter Values</button>
-
-<div style="display: flex; align-items: center;">
-  <label for="connectorId" style="color: white; white-space: nowrap; margin-right: 10px;">Connector Status:</label>
-  <select id="status_type" style="border-radius: 10px; margin-right: 10px;">
-	<option value="Available">Available</option>
-	<option value="Preparing">Preparing</option>
-	<option value="Charging">Charging</option>
-	<option value="SuspendedEVSE">SuspendedEVSE</option>
-	<option value="SuspendedEV">SuspendedEV</option>
-	<option value="Finishing">Finishing</option>
-	<option value="Reserved">Reserved</option>
-	<option value="Unavailable">Unavailable</option>
-	<option value="Faulted">Faulted</option>
-  </select>
-  <button id="status" style="border-radius: 10px; background-color: rgb(5, 160, 90);" >Status Notification</button>
+<div style="text-align:center; margin: 15px 0;">
+	<div style="display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;">
+		<div style="background: #333; padding: 10px 20px; border-radius: 10px; min-width: 120px;">
+			<div style="color: #888; font-size: 12px;">Energy</div>
+			<label id="meterkwh" style="color: #ffffff; font-size: 24px;">--------</label>
+			<label id="meterunit" style="color: #ffffff; font-size: 14px;">Wh</label>
+		</div>
+		<div style="background: #333; padding: 10px 20px; border-radius: 10px; min-width: 120px;">
+			<div style="color: #888; font-size: 12px;">Voltage</div>
+			<label id="displayVoltage" style="color: #ffcc00; font-size: 24px;">---</label>
+			<label style="color: #ffcc00; font-size: 14px;">V</label>
+		</div>
+		<div style="background: #333; padding: 10px 20px; border-radius: 10px; min-width: 120px;">
+			<div style="color: #888; font-size: 12px;">Current</div>
+			<label id="displayCurrent" style="color: #00ccff; font-size: 24px;">---</label>
+			<label style="color: #00ccff; font-size: 14px;">A</label>
+		</div>
+		<div style="background: #333; padding: 10px 20px; border-radius: 10px; min-width: 120px;">
+			<div style="color: #888; font-size: 12px;">Power</div>
+			<label id="displayPower" style="color: #00ff88; font-size: 24px;">---</label>
+			<label style="color: #00ff88; font-size: 14px;">W</label>
+		</div>
+		<div style="background: #333; padding: 10px 20px; border-radius: 10px; min-width: 120px;">
+			<div style="color: #888; font-size: 12px;">Battery</div>
+			<label id="displaySoC" style="color: #ff6600; font-size: 24px;">---</label>
+			<label style="color: #ff6600; font-size: 14px;">%</label>
+		</div>
+		<div style="background: #333; padding: 10px 20px; border-radius: 10px; min-width: 120px;">
+			<div style="color: #888; font-size: 12px;">Charged</div>
+			<label id="displayCharged" style="color: #ff00ff; font-size: 24px;">---</label>
+			<label style="color: #ff00ff; font-size: 14px;">kWh</label>
+		</div>
+	</div>
 </div>
+<button id="mv" style="display: none;">Meter Values</button>
 
-<button id="data_transfer">Data Transfer</button>
+
+<div style="margin: 15px 0; padding: 10px; background: #222; border-radius: 10px;">
+	<label style="color: #888; font-size: 14px;">EV Simulation:</label>
+	<div style="display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; align-items: center;">
+		<button id="plugIn" style="background: #2196F3;">🔌 Plug In</button>
+		<button id="plugOut" style="background: #9E9E9E;" disabled>⬅ Plug Out</button>
+		<button id="evReady" style="background: #4CAF50; display: none;">🚗 EV Ready</button>
+		<button id="evPause" style="background: #FF9800; display: none;">⏸ EV Pause</button>
+		<button id="evFault" style="background: #f44336;">⚠ Fault</button>
+	</div>
+	<div style="display: flex; gap: 10px; margin-top: 10px; align-items: center;">
+		<input id="rfidTag" style="border-radius: 10px; width: 150px; padding: 5px;" type="text" placeholder="idTag" value="RFID001"/>
+		<button id="rfidScan" style="background: #9C27B0;">💳 RFID Scan</button>
+	</div>
+	<div style="margin-top: 8px;">
+		<span style="color: #888; font-size: 12px;">Connector State: </span>
+		<span id="connectorState" style="color: #4CAF50; font-size: 14px; font-weight: bold;">Available</span>
+	</div>
+</div>
 
 <div>
     <div  class="indicator" id="red">Disconnect</div>
@@ -79,14 +117,13 @@
 <div id="tab1" class="tabset_content">
   <h2 class="tabset_label"></h2>
       <form>
-		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="wss://homecharger.peatech.space/ocpp"/>
-		<span>Id CP</span><input id="CP" type="text" placeholder="Id CP" value="111111"/>
+		<span>Endpoint URL</span><input id="endp" type="text" placeholder="Endpoint URL" value="wss://ch-ocpp.peatech.space/ocpp"/>
+		<span>Id CP</span><input id="CP" type="text" placeholder="Id CP" value="brio4-c1"/>
 		<span>Time Zone</span><input id="timeZone" type="text" placeholder="Time Zone" value="0"/>
-		<span>idTag</span><input id="idTag" type="text" placeholder="idTag" value="ABC123456"/>
-		
-		<span>meterStart(kWh)</span><input id="meterStart" type="text" placeholder="meterStart" value="2600"/>
+		<span>idTag in use</span><output id="activeIdTag">-</output>
+		<span>meterStart (Wh)</span><output id="meterStart">-</output>
 		<span>reservationId</span><input id="reservationId" type="text" placeholder="reservationId" value=""/>
-		<span>meterStop(kWh)</span><input id="meterStop" type="text" placeholder="meterStop" value="2800"/>
+		<span>meterStop (Wh)</span><output id="meterStop">-</output>
 		<span>transactionData</span><input id="transactionData" type="text" placeholder="transactionData" value=""/>
 		<span>chargePointVendor</span><input id="chargePointVendor" type="text" placeholder="chargePointVendor" value=""/>
 		<span>chargePointModel</span><input id="chargePointModel" type="text" placeholder="chargePointModel" value=""/>
@@ -144,14 +181,31 @@
 <script>
 
 	class MeterValueSampling {
-		SoC = 0;
-		Voltage = 412;
-		CurrentImport = 83;
+		SoC = 10;
+		Voltage = 400;
+		CurrentImport = 125;
 		EnergyActive = 556800;
-		PowerActive = 34196;
-		PowerOffered = 34350;
+		PowerActive = 50000;
+		PowerOffered = 50000;
+		BatteryCapacity = 60000; // 60 kWh in Wh
 
 		constructor() {
+			this.EnergyActive = this.loadEnergy();
+		}
+
+		getStorageKey() {
+			var chargePointId = document.getElementById("CP").value.trim() || "default";
+			return "cpsim.meter." + encodeURIComponent(chargePointId) + ".energyActive";
+		}
+
+		persistEnergy() {
+			localStorage.setItem(this.getStorageKey(), String(this.EnergyActive));
+		}
+
+		loadEnergy() {
+			var savedEnergy = localStorage.getItem(this.getStorageKey());
+			var parsedEnergy = Number(savedEnergy);
+			return savedEnergy !== null && Number.isFinite(parsedEnergy) && parsedEnergy >= 0 ? parsedEnergy : 556800;
 		}
 
 		getMeterSampledValue() {
@@ -167,33 +221,51 @@
 
 		updateMeterSampledValue() {
 			if(this.SoC < 100) {
-				var randGap1 = Math.random() * 4;
-				var randGap2 = Math.random() * 3;
+				// Get power setting from UI (kW to W)
+				var powerKw = parseFloat($('#chargingPower').val()) || 50;
+				this.PowerOffered = powerKw * 1000;
 
-				this.Voltage = 412 - randGap1;
-				this.CurrentImport = 83 - randGap2;
-				this.PowerActive = this.Voltage * this.CurrentImport;
-				this.EnergyActive = this.EnergyActive + ( this.PowerActive * meterValueSecInterval / 3600);
+				// Add small random variation for realism
+				var randGap = (Math.random() - 0.5) * 0.02; // ±1% variation
+				this.PowerActive = this.PowerOffered * (1 + randGap);
 
-				this.SoC = (this.SoC + 0.5 < 100) ? this.SoC + 0.5 : 100;
+				// Voltage stays relatively stable around 400V for DC charging
+				this.Voltage = 400 + (Math.random() - 0.5) * 10; // 395-405V
+
+				// Current = Power / Voltage
+				this.CurrentImport = this.PowerActive / this.Voltage;
+
+				// Energy increases based on power and time interval
+				var energyIncrement = this.PowerActive * meterValueSecInterval / 3600; // Wh
+				this.EnergyActive = this.EnergyActive + energyIncrement;
+				this.persistEnergy();
+
+				// SoC increases based on energy added relative to battery capacity
+				var socIncrement = (energyIncrement / this.BatteryCapacity) * 100;
+				this.SoC = Math.min(this.SoC + socIncrement, 100);
 			}
 		}
 
 		resetMeterSampledValue() {
-			this.SoC = 0;
-			this.Voltage = 412;
-			this.CurrentImport = 83;
-			this.PowerActive = 34196;
-			this.PowerOffered = 34350;
+			// Get initial SoC from UI
+			var initialSoC = parseFloat($('#initialSoC').val()) || 10;
+			this.SoC = Math.max(0, Math.min(initialSoC, 100));
+
+			// Get power setting from UI
+			var powerKw = parseFloat($('#chargingPower').val()) || 50;
+			this.PowerOffered = powerKw * 1000;
+			this.PowerActive = this.PowerOffered;
+			this.Voltage = 400;
+			this.CurrentImport = this.PowerActive / this.Voltage;
 		}
 	}
 
 	var tz;
-	var idTag = $('#idTag').val();
+	var idTag = '';
 	var connectorId = $('#connectorId').val();
-	var meterStart = $('#meterStart').val();
+	var meterStart = '';
 	var reservationId = $('#reservationId').val();
-	var meterStop = $('#meterStop').val();
+	var meterStop = '';
 	var transactionData = $('#transactionData').val();
 	var chargePointVendor = $('#chargePointVendor').val();
 	var chargePointModel = $('#chargePointModel').val();
@@ -207,11 +279,8 @@
 	var datatrasfer = $('#datatrasfer').val();
 	
 	function onAction(){
-		idTag = $('#idTag').val();
 		connectorId = $('#connectorId').val();
-		meterStart = $('#meterStart').val();
 		reservationId = $('#reservationId').val();
-		meterStop = $('#meterStop').val();
 		transactionData = $('#transactionData').val();
 		chargePointVendor = $('#chargePointVendor').val();
 		chargePointModel = $('#chargePointModel').val();
@@ -371,6 +440,12 @@
 	var heartbeatIntervalObj = null;
 
     var connector_locked = false;
+    var autoReconnect = true;
+    var reconnectAttempts = 0;
+    var maxReconnectAttempts = 10;
+    var reconnectDelay = 3000; // 3 seconds
+    var isCharging = false; // Track charging state
+    var currentTransactionId = null; // Track current transaction
 
     function randonId() {
         id = "";
@@ -399,12 +474,29 @@
 			// _websocket = new WebSocket(wsurl + "" + CP, ["ocpp1.6", "ocpp1.5"]);
             _websocket.onopen = function (authorizationData) {
 			    sessionStorage.setItem('connecting',null);
+                autoReconnect = true;
+                reconnectAttempts = 0;
 
 				sessionStorage.setItem('LastAction', "BootNotification");
                 $('#yellow').show();
 				BootNotification();
-				
+
                 $('#connect').text('Disconnect').css('background', 'green');
+
+                // Resume charging if was charging before disconnect
+                if (isCharging && currentTransactionId) {
+                    logMsg('Resuming charging session (Transaction: ' + currentTransactionId + ')');
+                    setTimeout(function() {
+                        statusNoti('Charging');
+                        $('#connectorState').text('Charging').css('color', '#00ff88');
+                        $('.indicator').hide();
+                        $('#green').show();
+                        // Restart meter value sending if not already running
+                        if (startMeterIntervalObj == null) {
+                            startMeterIntervalObj = setInterval(send_metervalue, meterValueSecInterval * 1000);
+                        }
+                    }, 2000); // Wait for BootNotification response
+                }
 
             };
 
@@ -427,6 +519,18 @@
 
 					var payload = ddata[2];
 					console.log('payload', payload);
+
+					// Handle Authorize response
+					if (la === "Authorize" && payload.idTagInfo) {
+						if (payload.idTagInfo.status === "Accepted") {
+							logMsg('RFID Authorized: ' + pendingRfidTag + ' - Starting transaction...');
+							startTransaction({idTag: pendingRfidTag});
+						} else {
+							logMsg('RFID Rejected: ' + payload.idTagInfo.status);
+							pendingRfidTag = null;
+						}
+					}
+
 					// if (la == "startTransaction"){
 					if(payload.idTagInfo != null && payload.transactionId != null) {
 						ddata = ddata[2];
@@ -455,7 +559,31 @@
 						//logMsg(TransactionId);
 
 						//zz
-						startMeterValue(meterValueSecInterval*1000);
+						isCharging = true;
+						currentTransactionId = payload.transactionId;
+
+						// State machine: Countdown 5 seconds then send Charging status and start MeterValues
+						var countdown = 5;
+						$('#connectorState').text('Starting in ' + countdown + '...').css('color', '#FFEB3B');
+						logMsg('Transaction started. Starting in ' + countdown + '...');
+
+						var countdownInterval = setInterval(function() {
+							countdown--;
+							if (countdown > 0) {
+								$('#connectorState').text('Starting in ' + countdown + '...').css('color', '#FFEB3B');
+								logMsg('Starting in ' + countdown + '...');
+							} else {
+								clearInterval(countdownInterval);
+								if (isCharging && _websocket && _websocket.readyState === WebSocket.OPEN) {
+									statusNoti('Charging');
+									$('#connectorState').text('Charging').css('color', '#00ff88');
+									$('.indicator').hide();
+									$('#green').show();
+									logMsg('Status: Charging - Starting MeterValues');
+									startMeterValue(meterValueSecInterval*1000);
+								}
+							}
+						}, 1000);
 						//zz
 					}
 					logMsg("Response recieved successfully!");
@@ -480,9 +608,9 @@
                             var remStp = JSON.stringify([3, id, {"status": "Accepted"}]);
                             _websocket.send(remStp);
 							var stop_id = (JSON.parse(msg.data)[3].transactionId);
+							$('#TransToStp').val(stop_id);
+							logMsg('RemoteStopTransaction received for transaction: ' + stop_id);
 							stopTransaction(stop_id);
-                            $('.indicator').hide();
-                            $('#yellow').show();
                             break;
                         case "RemoteStartTransaction":
                             var remStrt = JSON.stringify([3, id, {"status": "Accepted"}]);
@@ -558,10 +686,10 @@
 
 							if (ddata[3].requestedMessage === "StatusNotification") {
 								var TrigerM = JSON.stringify([3, id, {"status": "Accepted"}]);
-								var status_type = $('#status_type').val();
-								statusNoti(status_type);
+								var currentStatus = $('#connectorState').text() || 'Available';
+								statusNoti(currentStatus);
 								_websocket.send(TrigerM);
-								break;	
+								break;
 							}
 	
 						case "GetConfiguration": 
@@ -587,18 +715,30 @@
                 $('#connect').text('Connect').css('background', '#369');
 				stopHB();
                 if (evt.code == 3001) {
-                    logMsg('ws closed');
+                    logMsg('ws closed by user');
                     _websocket = null;
+                    autoReconnect = false;
+                    reconnectAttempts = 0;
                 } else {
-                    logMsg('ws connection error: ' + evt.code);
-                    $('#console').html("");
-					$('#connect').text('Connect').css('background', '#369');
+                    logMsg('ws connection lost: ' + evt.code);
 					$('.indicator').hide();
 					$('#red').show();
                     _websocket = null;
-                    //wsConnect();
+
+                    // Auto reconnect
+                    if (autoReconnect && reconnectAttempts < maxReconnectAttempts) {
+                        reconnectAttempts++;
+                        logMsg('Reconnecting in ' + (reconnectDelay/1000) + 's... (attempt ' + reconnectAttempts + '/' + maxReconnectAttempts + ')');
+                        setTimeout(function() {
+                            if (autoReconnect && !_websocket) {
+                                logMsg('Attempting to reconnect...');
+                                wsConnect();
+                            }
+                        }, reconnectDelay);
+                    } else if (reconnectAttempts >= maxReconnectAttempts) {
+                        logMsg('Max reconnect attempts reached. Please reconnect manually.');
+                    }
                 }
-                //
             };
 
             _websocket.onerror = function (evt) {
@@ -616,9 +756,8 @@
     }
 
 	function Authorize(){
-		
 		sessionStorage.setItem('LastAction', "Authorize");
-        var Auth = JSON.stringify([2, id, "Authorize", {"idTag": idTag}]);
+		var Auth = JSON.stringify([2, id, "Authorize", {"idTag": idTag}]);
         _websocket.send(Auth);
 	
 	}
@@ -627,6 +766,7 @@
 		onAction();
 		var transactionIdTag = request.idTag === undefined ? idTag : request.idTag;
 		var transactionConnector = request.connectorId === undefined ? parseInt(connectorId) : request.connectorId;
+		$('#activeIdTag').text(transactionIdTag || '-');
 		// sessionStorage.setItem('LastAction', "startTransaction");
 		sessionStorage.setItem('LastAction', "startTransaction");
 		$('.indicator').hide();
@@ -638,7 +778,12 @@
 		logMsg("Connector status changed to: " + connector_locked);
 
 		var dataValue = G_MeterValuSampling.getMeterSampledValue();
-		var valmeter = dataValue.EnergyActive
+		var valmeter = dataValue.EnergyActive;
+		idTag = transactionIdTag;
+		meterStart = Math.floor(valmeter);
+		$('#activeIdTag').text(idTag);
+		$('#meterStart').text(meterStart);
+		$('#meterStop').text('-');
         document.getElementById("meterkwh").innerHTML = valmeter;
 
 		var strtT = JSON.stringify([2, id, "StartTransaction", {
@@ -654,15 +799,40 @@
 	function stopTransaction(transaction_id = false){
 
 		var dataValue = G_MeterValuSampling.getMeterSampledValue();
-		var valmeter = dataValue.EnergyActive
+		var valmeter = dataValue.EnergyActive;
+		meterStop = Math.floor(valmeter);
+		$('#meterStop').text(meterStop);
         document.getElementById("meterkwh").innerHTML = valmeter;
-	
-		sessionStorage.setItem('LastAction', "stopTransaction");// zz	
+
+		sessionStorage.setItem('LastAction', "stopTransaction");// zz
 		transaction_id == false ? ssid = sessionStorage.getItem('TransactionId') : ssid = transaction_id;
         $('.indicator').hide();
         connector_locked = false;
         logMsg("Connector status changed to: " + connector_locked);
         $('#yellow').show();
+
+		// Clear idTag and meter displays after stop transaction
+		idTag = '';
+		meterStart = '';
+		isCharging = false;
+		currentTransactionId = null;
+		$('#activeIdTag').text('-');
+		$('#displayVoltage').text('---');
+		$('#displayCurrent').text('---');
+		$('#displayPower').text('---');
+		$('#displaySoC').text('---');
+		$('#displayCharged').text('---');
+
+		// State machine: Send Finishing status after StopTransaction
+		$('#connectorState').text('Finishing').css('color', '#FF9800');
+		$('.indicator').hide();
+		$('#yellow').show();
+		if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+			statusNoti('Finishing');
+			logMsg('Status: Finishing - Waiting for cable unplug');
+		}
+		// Enable Plug Out button when Finishing
+		updatePlugOutButton();
 		// if ((transaction_id === false)&&($('#TransToStp').val()!='')){
 		// 	ssid = $('#TransToStp').val();
 		// }
@@ -778,6 +948,14 @@
 	var meterValueSecInterval = 5;
 	var G_MeterValuSampling = new MeterValueSampling();
 	var G_MeterValueDebug = false;
+	document.getElementById("meterkwh").innerHTML = G_MeterValuSampling.EnergyActive;
+	$('#CP').on('change', function () {
+		G_MeterValuSampling.EnergyActive = G_MeterValuSampling.loadEnergy();
+		document.getElementById("meterkwh").innerHTML = G_MeterValuSampling.EnergyActive;
+	});
+	$('#activeIdTag').text(idTag || '-');
+	$('#meterStart').text(meterStart || '-');
+	$('#meterStop').text(meterStop || '-');
 	function startMeterValue(interval, forDebuging = false){
 		G_MeterValueDebug = forDebuging;
 		if(!_websocket && !G_MeterValueDebug) {
@@ -856,7 +1034,13 @@
 		G_MeterValuSampling.updateMeterSampledValue();
 		var dataValue = G_MeterValuSampling.getMeterSampledValue();
 		var valmeter = dataValue.EnergyActive
-        document.getElementById("meterkwh").innerHTML = valmeter;
+        document.getElementById("meterkwh").innerHTML = Math.round(valmeter);
+		document.getElementById("displayVoltage").innerHTML = dataValue.Voltage.toFixed(1);
+		document.getElementById("displayCurrent").innerHTML = dataValue.CurrentImport.toFixed(1);
+		document.getElementById("displayPower").innerHTML = Math.round(dataValue.PowerActive);
+		document.getElementById("displaySoC").innerHTML = dataValue.SoC.toFixed(1);
+		var chargedWh = meterStart ? (valmeter - meterStart) : 0;
+		document.getElementById("displayCharged").innerHTML = (chargedWh / 1000).toFixed(3);
 		sessionStorage.setItem('LastAction', "MeterValues");
 		var MV = JSON.stringify([2, id, "MeterValues", {
 			"connectorId": parseInt($('#connectorId').val()),
@@ -881,7 +1065,8 @@
 						{	
 							"context":"Sample.Periodic",
 							"measurand":"Energy.Active.Import.Register",
-							"value": String(dataValue.EnergyActive)
+							"value": String(dataValue.EnergyActive),
+							"unit":"Wh"
 						},
 						{	
 							"context":"Sample.Periodic",
@@ -898,7 +1083,7 @@
 				}]}]);
 
 		console.log(MV);
-		if(!G_MeterValueDebug)
+		if(!G_MeterValueDebug && _websocket && _websocket.readyState === WebSocket.OPEN)
         	_websocket.send(MV);
 		else
 			console.log(MV);
@@ -910,24 +1095,119 @@
 
     });
 
-    $('#status').click(function () {
-		var status_type = $('#status_type').val();
-		statusNoti(status_type);
-    });
+    
+    // Function to update Plug Out button state
+	function updatePlugOutButton() {
+		var state = $('#connectorState').text();
+		if (state === 'Finishing' || state === 'Faulted') {
+			$('#plugOut').prop('disabled', false).css({'background': '#9E9E9E', 'opacity': '1', 'cursor': 'pointer'});
+		} else {
+			$('#plugOut').prop('disabled', true).css({'background': '#666', 'opacity': '0.5', 'cursor': 'not-allowed'});
+		}
+	}
 
-    $('#data_transfer').click(function () {
-	onAction();
-	datatrasfer = $('#datatrasfer').val();
-	sessionStorage.setItem('LastAction', "DataTransfer");
-        var DT = JSON.stringify([2, id, "DataTransfer", {
-            "vendorId": "rus.avt.cp",
-            "messageId": "1",
-            "data": datatrasfer
-        }]);
-		logMsg(DT);
-        _websocket.send(DT);
+	// EV Simulation buttons
+	$('#plugIn').click(function () {
+		$('#connectorState').text('Preparing').css('color', '#2196F3');
+		logMsg('EV Simulation: Cable plugged in - Preparing');
+		if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+			statusNoti('Preparing');
+		}
+		updatePlugOutButton();
+	});
 
-    });
+	$('#plugOut').click(function () {
+		var state = $('#connectorState').text();
+		if (state !== 'Finishing' && state !== 'Faulted') {
+			logMsg('Cannot unplug: State must be Finishing or Faulted');
+			return;
+		}
+		$('#connectorState').text('Available').css('color', '#4CAF50');
+		logMsg('EV Simulation: Cable unplugged - Available');
+		if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+			statusNoti('Available');
+		}
+		updatePlugOutButton();
+	});
+
+	$('#evReady').click(function () {
+		$('#connectorState').text('Charging').css('color', '#00ff88');
+		$('.indicator').hide();
+		$('#green').show();
+		logMsg('EV Simulation: EV ready to charge - Charging');
+		if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+			statusNoti('Charging');
+		}
+	});
+
+	$('#evPause').click(function () {
+		$('#connectorState').text('SuspendedEV').css('color', '#FF9800');
+		logMsg('EV Simulation: EV paused charging - SuspendedEV');
+		if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+			statusNoti('SuspendedEV');
+		}
+	});
+
+	$('#evFault').click(function () {
+		logMsg('EV Simulation: Fault detected');
+
+		// If charging, stop transaction first
+		if (isCharging && currentTransactionId) {
+			$('#TransToStp').val(currentTransactionId);
+			stopTransaction(currentTransactionId);
+
+			// Wait for Finishing, then set Faulted
+			setTimeout(function() {
+				$('#connectorState').text('Faulted').css('color', '#f44336');
+				$('.indicator').hide();
+				$('#red').show();
+				logMsg('Status: Faulted');
+				if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+					statusNoti('Faulted');
+				}
+				updatePlugOutButton();
+			}, 1000);
+		} else {
+			// Not charging, just set Faulted
+			$('#connectorState').text('Faulted').css('color', '#f44336');
+			$('.indicator').hide();
+			$('#red').show();
+			logMsg('Status: Faulted');
+			if (_websocket && _websocket.readyState === WebSocket.OPEN) {
+				statusNoti('Faulted');
+			}
+			updatePlugOutButton();
+		}
+	});
+
+	// RFID Scan button
+	var pendingRfidTag = null;
+	$('#rfidScan').click(function () {
+		if (!_websocket || _websocket.readyState !== WebSocket.OPEN) {
+			logMsg('RFID Scan: Please connect first!');
+			return;
+		}
+
+		var connectorState = $('#connectorState').text();
+		if (connectorState !== 'Preparing') {
+			logMsg('RFID Scan: Please plug in cable first (State must be Preparing)');
+			return;
+		}
+
+		var rfidTagValue = $('#rfidTag').val().trim();
+		if (!rfidTagValue) {
+			logMsg('RFID Scan: Please enter idTag');
+			return;
+		}
+
+		pendingRfidTag = rfidTagValue;
+		idTag = rfidTagValue;
+		logMsg('RFID Scan: Authorizing idTag: ' + rfidTagValue);
+
+		sessionStorage.setItem('LastAction', "Authorize");
+		var Auth = JSON.stringify([2, id, "Authorize", {"idTag": rfidTagValue}]);
+		_websocket.send(Auth);
+	});
 
     $('#connect').on('change', function () {
 		onAction();
