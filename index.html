@@ -485,10 +485,9 @@
                             $('#yellow').show();
                             break;
                         case "RemoteStartTransaction":
-                            //Need idTag, connectorId (map - ddata[3])
                             var remStrt = JSON.stringify([3, id, {"status": "Accepted"}]);
                             _websocket.send(remStrt);
-                            startTransaction();
+                            startTransaction(ddata[3]);
 							
                             break;
                         case "UnlockConnector": 
@@ -624,8 +623,10 @@
 	
 	}
 	
-	function startTransaction(){
+	function startTransaction(request = {}){
 		onAction();
+		var transactionIdTag = request.idTag === undefined ? idTag : request.idTag;
+		var transactionConnector = request.connectorId === undefined ? parseInt(connectorId) : request.connectorId;
 		// sessionStorage.setItem('LastAction', "startTransaction");
 		sessionStorage.setItem('LastAction', "startTransaction");
 		$('.indicator').hide();
@@ -641,8 +642,8 @@
         document.getElementById("meterkwh").innerHTML = valmeter;
 
 		var strtT = JSON.stringify([2, id, "StartTransaction", {
-			"connectorId": parseInt(connectorId),
-			"idTag": idTag,
+			"connectorId": transactionConnector,
+			"idTag": transactionIdTag,
 			"timestamp": new Date(),
 			"meterStart": parseInt(dataValue.EnergyActive),  
 			"reservationId": 0
