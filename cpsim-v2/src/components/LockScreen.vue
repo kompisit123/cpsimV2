@@ -10,7 +10,7 @@ const error = ref('');
 const isShaking = ref(false);
 
 // Default password - can be changed
-const correctPassword = 'cpsim2024';
+const correctPassword = 'cpsim2026dev';
 
 function handleSubmit() {
   if (password.value === correctPassword) {

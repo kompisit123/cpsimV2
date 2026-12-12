@@ -63,6 +63,47 @@ function handleSave() {
   alert('Saved!');
 }
 
+function handleExport() {
+  const configs = store.chargePointList.map(cp => cp.getConfig());
+  const data = JSON.stringify(configs, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `cpsim-config-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function handleImport() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const configs = JSON.parse(event.target?.result as string);
+        let imported = 0;
+        for (const config of configs) {
+          if (!store.chargePoints.has(config.id)) {
+            store.addChargePoint(config);
+            imported++;
+          }
+        }
+        alert(`Imported ${imported} ChargePoints`);
+      } catch (err) {
+        alert('Invalid config file');
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
 function handleClearLogs() {
   store.clearLogs();
 }
@@ -94,7 +135,13 @@ onMounted(() => {
           Disconnect All
         </button>
         <button class="btn btn-save" @click="handleSave">
-          💾 Save
+          Save
+        </button>
+        <button class="btn btn-export" @click="handleExport">
+          Export
+        </button>
+        <button class="btn btn-import" @click="handleImport">
+          Import
         </button>
         <button class="btn btn-logs" @click="showLogs = !showLogs">
           {{ showLogs ? 'Hide Logs' : 'Show Logs' }}
@@ -218,6 +265,16 @@ body {
 
 .btn-logs {
   background: #9C27B0;
+  color: white;
+}
+
+.btn-export {
+  background: #00BCD4;
+  color: white;
+}
+
+.btn-import {
+  background: #795548;
   color: white;
 }
 
