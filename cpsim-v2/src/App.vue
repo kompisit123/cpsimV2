@@ -4,12 +4,20 @@ import { useChargePointStore } from './stores/chargePointStore';
 import ChargePointCard from './components/ChargePointCard.vue';
 import AddChargePointModal from './components/AddChargePointModal.vue';
 import LogPanel from './components/LogPanel.vue';
+import LockScreen from './components/LockScreen.vue';
 import type { ChargePointConfig } from './types/chargepoint';
 
 const store = useChargePointStore();
 
+// Check if already unlocked in this session
+const isUnlocked = ref(sessionStorage.getItem('cpsim.unlocked') === 'true');
+
 const showAddModal = ref(false);
 const showLogs = ref(true);
+
+function handleUnlock() {
+  isUnlocked.value = true;
+}
 
 const chargePointList = computed(() => store.chargePointList);
 
@@ -65,7 +73,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="app">
+  <!-- Lock Screen -->
+  <LockScreen v-if="!isUnlocked" @unlock="handleUnlock" />
+
+  <!-- Main App -->
+  <div v-else class="app">
     <header class="app-header">
       <h1>⚡ OCPP ChargePoint Simulator</h1>
       <div class="header-stats">
