@@ -11,8 +11,18 @@ import type {
   RemoteStartTransactionRequest,
   RemoteStopTransactionRequest,
   TriggerMessageRequest,
+  ChargePointErrorCode,
+  SuspendKind,
 } from '../types/ocpp';
+
+interface ChangeAvailabilityRequest {
+  connectorId: number;
+  type: 'Inoperative' | 'Operative';
+}
 import type { ChargePointConfig, ChargePointState, LogEntry } from '../types/chargepoint';
+import { MAX_CONNECTORS } from '../types/chargepoint';
+import type { VehicleProfile } from '../types/chargepoint';
+import { sanitizeVehicle } from '../utils/vehicle';
 import { OCPPClient } from './OCPPClient';
 import { Connector } from './Connector';
 
@@ -29,7 +39,7 @@ export class ChargePoint {
   private maxReconnectAttempts: number = 10;
   private reconnectDelay: number = 3000;
   private autoReconnect: boolean = true;
-  private meterValueIntervalSec: number = 5;
+  private pendingInoperative: Set<number> = new Set();
 
   // Event handlers
   private onStatusChangeHandler: ((cpId: string, status: ChargePointStatus) => void) | null = null;
@@ -44,34 +54,73 @@ export class ChargePoint {
 
     // Initialize connectors
     for (let i = 1; i <= config.connectorCount; i++) {
-      const connector = new Connector(
-        i,
-        this.id,
-        config.batteryCapacityKwh,
-        this.meterValueIntervalSec
-      );
-
-      connector.setOnStatusChange((connectorId, status) => {
-        this.onConnectorStatusChangeHandler?.(this.id, connectorId, status);
-        this.onStateUpdateHandler?.(this.id);
-      });
-
-      connector.setOnCountdownTick(() => {
-        this.onStateUpdateHandler?.(this.id);
-      });
-
-      connector.setOnMeterValue((_connectorId, _meterValue) => {
-        this.onStateUpdateHandler?.(this.id);
-      });
-
-      connector.setOnTargetReached((connectorId) => {
-        this.handleTargetSoCReached(connectorId);
-      });
-
-      this.connectors.set(i, connector);
+      this.createConnector(i);
     }
 
     this.setupClientHandlers();
+  }
+
+  private createConnector(id: number): Connector {
+    const connector = new Connector(id, this.id, this.config.batteryCapacityKwh);
+
+    connector.setOnStatusChange((connectorId, status) => {
+      this.onConnectorStatusChangeHandler?.(this.id, connectorId, status);
+      this.onStateUpdateHandler?.(this.id);
+    });
+
+    connector.setOnCountdownTick(() => {
+      this.onStateUpdateHandler?.(this.id);
+    });
+
+    connector.setOnMeterValue((_connectorId, _meterValue) => {
+      this.onStateUpdateHandler?.(this.id);
+    });
+
+    connector.setOnTargetReached((connectorId) => {
+      this.handleTargetSoCReached(connectorId);
+    });
+
+    this.connectors.set(id, connector);
+    return connector;
+  }
+
+  // Connectors that can be removed: highest ids first, only if idle (Available, no transaction)
+  public static canReduceConnectorsTo(
+    connectors: Map<number, { status: ConnectorStatus; isCharging: boolean }>,
+    count: number
+  ): boolean {
+    for (const [id, c] of connectors) {
+      if (id > count && (c.isCharging || c.status !== 'Available')) return false;
+    }
+    return true;
+  }
+
+  private applyConnectorCount(count: number): void {
+    const target = Math.min(MAX_CONNECTORS, Math.max(1, Math.floor(count) || 1));
+    const current = this.connectors.size;
+
+    if (target > current) {
+      for (let id = current + 1; id <= target; id++) {
+        this.createConnector(id);
+        this.pendingInoperative.delete(id);
+        this.sendStatusNotification(id, 'Available');
+      }
+    } else if (target < current) {
+      const states = new Map(Array.from(this.connectors, ([id, c]) => [id, { status: c.status, isCharging: c.isCharging }]));
+      if (!ChargePoint.canReduceConnectorsTo(states, target)) {
+        this.log('warn', `Cannot reduce connectors to ${target}: connectors above it are in use`);
+        this.config.connectorCount = current;
+        return;
+      }
+      for (let id = current; id > target; id--) {
+        this.connectors.get(id)?.destroy();
+        this.connectors.delete(id);
+        this.pendingInoperative.delete(id);
+      }
+    }
+
+    this.config.connectorCount = target;
+    this.log('info', `Connector count is now ${target}`);
   }
 
   private setupClientHandlers(): void {
@@ -129,7 +178,7 @@ export class ChargePoint {
         break;
 
       case 'ChangeAvailability':
-        response = { status: 'Accepted' };
+        response = this.handleChangeAvailability(payload as ChangeAvailabilityRequest);
         break;
 
       case 'ChangeConfiguration':
@@ -268,17 +317,33 @@ export class ChargePoint {
         this.log('info', `Resuming charging session on connector ${connectorId} (Transaction: ${connector.transactionId})`);
 
         setTimeout(() => {
-          this.sendStatusNotification(connectorId, 'Charging');
+          this.sendStatusNotification(connectorId, connector.status);
 
           // Restart meter value sending
-          connector.startMeterValueSending(
-            this.config.chargingPowerKw,
-            this.meterValueIntervalSec * 1000,
-            () => this.sendMeterValues(connectorId)
-          );
+          this.startMeterValueSending(connectorId, connector);
         }, 2000);
       }
     }
+  }
+
+  // EV used when nobody chose one at plug-in (e.g. RemoteStartTransaction)
+  public getDefaultVehicle(): VehicleProfile {
+    return sanitizeVehicle({
+      name: 'Default EV',
+      batteryCapacityKwh: this.config.batteryCapacityKwh,
+      initialSoC: this.config.initialSoC,
+      targetSoC: this.config.targetSoC,
+      maxPowerKw: this.config.maxEvPowerKw ?? 350,
+    });
+  }
+
+  private startMeterValueSending(connectorId: number, connector: Connector): void {
+    connector.startMeterValueSending(
+      this.config.chargingPowerKw,
+      Math.max(1, this.config.meterValueIntervalSec),
+      Math.max(0, this.config.firstMeterValueDelaySec),
+      () => this.sendMeterValues(connectorId)
+    );
   }
 
   public async authorize(connectorId: number, idTag: string): Promise<boolean> {
@@ -322,17 +387,13 @@ export class ChargePoint {
         connector.startTransaction(
           idTag,
           response.transactionId,
-          this.config.initialSoC,
-          this.config.targetSoC,
+          connector.vehicle ?? this.getDefaultVehicle(),
           this.config.chargingPowerKw,
+          this.config.startDelaySec,
           () => {
             // Called when countdown finishes
             this.sendStatusNotification(connectorId, 'Charging');
-            connector.startMeterValueSending(
-              this.config.chargingPowerKw,
-              this.meterValueIntervalSec * 1000,
-              () => this.sendMeterValues(connectorId)
-            );
+            this.startMeterValueSending(connectorId, connector);
           }
         );
 
@@ -347,28 +408,35 @@ export class ChargePoint {
     }
   }
 
-  public async stopTransaction(connectorId: number): Promise<boolean> {
+  public async stopTransaction(
+    connectorId: number,
+    options: { reason?: string; afterStatus?: ConnectorStatus } = {}
+  ): Promise<boolean> {
     const connector = this.connectors.get(connectorId);
     if (!connector || !connector.transactionId) {
       this.log('error', `No active transaction on connector ${connectorId}`);
       return false;
     }
 
-    const { meterStop, transactionId } = connector.stopTransaction();
+    const { reason = 'Local', afterStatus = 'Finishing' } = options;
+    const { meterStop, transactionId } = connector.stopTransaction(afterStatus);
 
     try {
       const request = {
         transactionId: transactionId!,
         meterStop,
         timestamp: new Date().toISOString(),
-        reason: 'Local',
+        reason,
       };
 
       this.logSend('StopTransaction', request, connectorId);
       const response = await this.client.sendCall<StopTransactionResponse>('StopTransaction', request);
       this.logReceive('StopTransaction', response, connectorId);
 
-      this.sendStatusNotification(connectorId, 'Finishing');
+      // Status was already reported by the caller when the connector ends up Faulted
+      if (afterStatus === 'Finishing') {
+        this.sendStatusNotification(connectorId, 'Finishing');
+      }
       return true;
     } catch (error) {
       this.log('error', `StopTransaction failed: ${error}`, undefined, connectorId);
@@ -376,23 +444,82 @@ export class ChargePoint {
     }
   }
 
-  public async triggerFault(connectorId: number): Promise<void> {
+  // Fault flow: StatusNotification(Faulted, errorCode) first, then StopTransaction if charging
+  public async triggerFault(connectorId: number, errorCode: ChargePointErrorCode = 'OtherError'): Promise<void> {
     const connector = this.connectors.get(connectorId);
     if (!connector) return;
 
     const { wasCharging, transactionId } = connector.triggerFault();
+    this.sendStatusNotification(connectorId, 'Faulted', errorCode);
 
     if (wasCharging && transactionId) {
-      await this.stopTransaction(connectorId);
-
-      // Set to Faulted after stop
-      setTimeout(() => {
-        connector.setStatus('Faulted');
-        this.sendStatusNotification(connectorId, 'Faulted');
-      }, 1000);
-    } else {
-      this.sendStatusNotification(connectorId, 'Faulted');
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await this.stopTransaction(connectorId, { reason: 'Other', afterStatus: 'Faulted' });
     }
+  }
+
+  // Suspend flow: Charging -> SuspendedEV / SuspendedEVSE
+  public suspendCharging(connectorId: number, kind: SuspendKind): boolean {
+    const connector = this.connectors.get(connectorId);
+    if (!connector || !connector.suspend(kind)) return false;
+    this.sendStatusNotification(connectorId, connector.status);
+    return true;
+  }
+
+  // Warning flow: report an errorCode while keeping the current status (Charging / Suspended*)
+  public sendWarning(connectorId: number, errorCode: ChargePointErrorCode): boolean {
+    const connector = this.connectors.get(connectorId);
+    if (!connector || !connector.setWarning(errorCode)) return false;
+    this.sendStatusNotification(connectorId, connector.status, errorCode);
+    this.onStateUpdateHandler?.(this.id);
+    return true;
+  }
+
+  // Clear flow: same status again with errorCode NoError
+  public clearWarning(connectorId: number): boolean {
+    const connector = this.connectors.get(connectorId);
+    if (!connector || !connector.clearWarning()) return false;
+    this.sendStatusNotification(connectorId, connector.status, 'NoError');
+    this.onStateUpdateHandler?.(this.id);
+    return true;
+  }
+
+  // Resume flow: SuspendedEV / SuspendedEVSE -> Charging
+  public resumeCharging(connectorId: number): boolean {
+    const connector = this.connectors.get(connectorId);
+    if (!connector || !connector.resume()) return false;
+    this.sendStatusNotification(connectorId, 'Charging');
+    return true;
+  }
+
+  private handleChangeAvailability(payload: ChangeAvailabilityRequest): { status: string } {
+    const ids = payload.connectorId === 0 ? Array.from(this.connectors.keys()) : [payload.connectorId];
+    if (ids.some((id) => !this.connectors.has(id))) {
+      return { status: 'Rejected' };
+    }
+
+    let scheduled = false;
+    for (const id of ids) {
+      const connector = this.connectors.get(id)!;
+
+      if (payload.type === 'Operative') {
+        this.pendingInoperative.delete(id);
+        if (connector.status === 'Unavailable') {
+          connector.setStatus('Available');
+          this.sendStatusNotification(id, 'Available');
+        }
+      } else if (connector.isCharging) {
+        // Wait until the transaction ends, applied when the cable is unplugged
+        this.pendingInoperative.add(id);
+        scheduled = true;
+        this.log('info', 'ChangeAvailability scheduled until transaction ends', undefined, id);
+      } else if (connector.status !== 'Unavailable') {
+        connector.setStatus('Unavailable');
+        this.sendStatusNotification(id, 'Unavailable');
+      }
+    }
+
+    return { status: scheduled ? 'Scheduled' : 'Accepted' };
   }
 
   private async handleTargetSoCReached(connectorId: number): Promise<void> {
@@ -411,13 +538,18 @@ export class ChargePoint {
     }, 1000);
   }
 
-  public sendStatusNotification(connectorId: number, status: ConnectorStatus): void {
+  public sendStatusNotification(
+    connectorId: number,
+    status: ConnectorStatus,
+    errorCode: ChargePointErrorCode =
+      status === 'Faulted' ? 'OtherError' : this.connectors.get(connectorId)?.warningCode ?? 'NoError'
+  ): void {
     if (!this.client.isConnected) return;
 
     const request = {
       connectorId,
       status,
-      errorCode: status === 'Faulted' ? 'OtherError' : 'NoError',
+      errorCode,
       timestamp: new Date().toISOString(),
     };
 
@@ -524,10 +656,10 @@ export class ChargePoint {
   }
 
   // Connector actions
-  public plugIn(connectorId: number): void {
+  public plugIn(connectorId: number, vehicle?: VehicleProfile): void {
     const connector = this.connectors.get(connectorId);
     if (connector) {
-      connector.plugIn();
+      connector.plugIn(vehicle ? sanitizeVehicle(vehicle) : undefined);
       if (this.client.isConnected) {
         this.sendStatusNotification(connectorId, 'Preparing');
       }
@@ -537,8 +669,14 @@ export class ChargePoint {
   public plugOut(connectorId: number): boolean {
     const connector = this.connectors.get(connectorId);
     if (connector && connector.plugOut()) {
+      // Apply a ChangeAvailability(Inoperative) that was waiting for the transaction to end
+      let nextStatus: ConnectorStatus = 'Available';
+      if (this.pendingInoperative.delete(connectorId)) {
+        nextStatus = 'Unavailable';
+        connector.setStatus(nextStatus);
+      }
       if (this.client.isConnected) {
-        this.sendStatusNotification(connectorId, 'Available');
+        this.sendStatusNotification(connectorId, nextStatus);
       }
       return true;
     }
@@ -604,6 +742,9 @@ export class ChargePoint {
     this.config = { ...this.config, ...config };
     if (config.endpointUrl || config.id) {
       this.client.updateConfig(this.config.id, this.config.endpointUrl);
+    }
+    if (config.connectorCount !== undefined && config.connectorCount !== this.connectors.size) {
+      this.applyConnectorCount(config.connectorCount);
     }
   }
 

@@ -11,6 +11,30 @@ export type ConnectorStatus =
   | 'Unavailable'
   | 'Faulted';
 
+// errorCode values selectable for a fault (OCPP 1.6 ChargePointErrorCode, without NoError)
+export const FAULT_ERROR_CODES = [
+  'OtherError',
+  'ConnectorLockFailure',
+  'EVCommunicationError',
+  'GroundFailure',
+  'HighTemperature',
+  'InternalError',
+  'LocalListConflict',
+  'OverCurrentFailure',
+  'OverVoltage',
+  'UnderVoltage',
+  'PowerMeterFailure',
+  'PowerSwitchFailure',
+  'ReaderFailure',
+  'ResetFailure',
+  'WeakSignal',
+  'Mode3Error',
+] as const;
+
+export type ChargePointErrorCode = (typeof FAULT_ERROR_CODES)[number] | 'NoError';
+
+export type SuspendKind = 'EV' | 'EVSE';
+
 export type ChargePointStatus = 'Disconnected' | 'Connecting' | 'Connected';
 
 export type AuthorizationStatus = 'Accepted' | 'Blocked' | 'Expired' | 'Invalid' | 'ConcurrentTx';

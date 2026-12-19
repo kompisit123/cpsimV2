@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type { ChargePointConfig, ChargePointState } from '../types/chargepoint';
+import { MAX_CONNECTORS } from '../types/chargepoint';
 
 const props = defineProps<{
   state: ChargePointState;
@@ -19,6 +20,11 @@ const chargingPowerKw = ref(props.state.config.chargingPowerKw);
 const initialSoC = ref(props.state.config.initialSoC);
 const targetSoC = ref(props.state.config.targetSoC);
 const batteryCapacityKwh = ref(props.state.config.batteryCapacityKwh);
+const maxEvPowerKw = ref(props.state.config.maxEvPowerKw ?? 350);
+const connectorCount = ref(props.state.connectors.size);
+const startDelaySec = ref(props.state.config.startDelaySec);
+const firstMeterValueDelaySec = ref(props.state.config.firstMeterValueDelaySec);
+const meterValueIntervalSec = ref(props.state.config.meterValueIntervalSec);
 
 // Watch for state changes
 watch(() => props.state, (newState) => {
@@ -29,10 +35,31 @@ watch(() => props.state, (newState) => {
   initialSoC.value = newState.config.initialSoC;
   targetSoC.value = newState.config.targetSoC;
   batteryCapacityKwh.value = newState.config.batteryCapacityKwh;
+  maxEvPowerKw.value = newState.config.maxEvPowerKw ?? 350;
+  startDelaySec.value = newState.config.startDelaySec;
+  firstMeterValueDelaySec.value = newState.config.firstMeterValueDelaySec;
+  meterValueIntervalSec.value = newState.config.meterValueIntervalSec;
 }, { immediate: true });
 
+const connectorCountValid = computed(() => {
+  const n = connectorCount.value;
+  return Number.isInteger(n) && n >= 1 && n <= MAX_CONNECTORS;
+});
+
+// Connectors above the new count must be idle (Available, no transaction) to be removed
+const blockedConnectorIds = computed(() => {
+  if (!connectorCountValid.value) return [];
+  const ids: number[] = [];
+  for (const [id, c] of props.state.connectors) {
+    if (id > connectorCount.value && (c.isCharging || c.status !== 'Available')) ids.push(id);
+  }
+  return ids;
+});
+
 function handleSave() {
+  if (!connectorCountValid.value || blockedConnectorIds.value.length > 0) return;
   const config: Partial<ChargePointConfig> = {
+    connectorCount: connectorCount.value,
     endpointUrl: endpointUrl.value,
     vendor: vendor.value,
     model: model.value,
@@ -40,6 +67,10 @@ function handleSave() {
     initialSoC: initialSoC.value,
     targetSoC: targetSoC.value,
     batteryCapacityKwh: batteryCapacityKwh.value,
+    maxEvPowerKw: maxEvPowerKw.value,
+    startDelaySec: startDelaySec.value,
+    firstMeterValueDelaySec: firstMeterValueDelaySec.value,
+    meterValueIntervalSec: meterValueIntervalSec.value,
   };
   emit('save', config);
 }
@@ -78,12 +109,32 @@ function handleSave() {
           <h3>Charging Settings</h3>
           <div class="form-row">
             <div class="form-group">
+              <label>Connectors (1-{{ MAX_CONNECTORS }})</label>
+              <input v-model.number="connectorCount" type="number" min="1" :max="MAX_CONNECTORS" />
+            </div>
+            <div class="form-group">
               <label>Power (kW)</label>
               <input v-model.number="chargingPowerKw" type="number" min="1" max="350" />
             </div>
+          </div>
+          <p v-if="!connectorCountValid" class="hint error">Connectors must be a whole number from 1 to {{ MAX_CONNECTORS }}</p>
+          <p v-else-if="blockedConnectorIds.length > 0" class="hint error">
+            Cannot remove connector {{ blockedConnectorIds.join(', ') }}: must be Available with no transaction
+          </p>
+          <p v-else class="hint">Removing connectors takes the highest numbers first</p>
+        </div>
+
+        <!-- Default EV -->
+        <div class="form-section">
+          <h3>Default EV</h3>
+          <div class="form-row">
             <div class="form-group">
               <label>Battery (kWh)</label>
               <input v-model.number="batteryCapacityKwh" type="number" min="1" />
+            </div>
+            <div class="form-group">
+              <label>Max EV power (kW)</label>
+              <input v-model.number="maxEvPowerKw" type="number" min="1" />
             </div>
           </div>
           <div class="form-row">
@@ -96,8 +147,28 @@ function handleSave() {
               <input v-model.number="targetSoC" type="number" min="1" max="100" />
             </div>
           </div>
-          <p class="hint">Note: Connectors count cannot be changed after creation</p>
-          <p class="hint">EV will disconnect automatically when Target SoC is reached</p>
+          <p class="hint">Used when no EV is chosen at Plug In (e.g. RemoteStartTransaction). Each connector can use a different EV when plugging in.</p>
+          <p class="hint">Actual charging power = the lower of charger Power and Max EV power. EV disconnects automatically at Target SoC.</p>
+        </div>
+
+        <!-- Timing Settings -->
+        <div class="form-section">
+          <h3>Timing (seconds)</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Start delay</label>
+              <input v-model.number="startDelaySec" type="number" min="0" />
+            </div>
+            <div class="form-group">
+              <label>First MeterValues delay</label>
+              <input v-model.number="firstMeterValueDelaySec" type="number" min="0" />
+            </div>
+            <div class="form-group">
+              <label>MeterValues interval</label>
+              <input v-model.number="meterValueIntervalSec" type="number" min="1" />
+            </div>
+          </div>
+          <p class="hint">Start delay: StartTransaction accepted → StatusNotification(Charging). First MeterValues delay: Charging → first MeterValues. Applies to the next transaction.</p>
         </div>
 
         <!-- Current Status Info -->
@@ -112,7 +183,11 @@ function handleSave() {
 
       <div class="modal-footer">
         <button class="btn btn-cancel" @click="emit('close')">Cancel</button>
-        <button class="btn btn-save" @click="handleSave">
+        <button
+          class="btn btn-save"
+          :disabled="!connectorCountValid || blockedConnectorIds.length > 0"
+          @click="handleSave"
+        >
           Save Changes
         </button>
       </div>
@@ -243,5 +318,14 @@ function handleSave() {
   color: #666;
   font-size: 11px;
   margin-top: 5px;
+}
+
+.hint.error {
+  color: #f44336;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 </style>

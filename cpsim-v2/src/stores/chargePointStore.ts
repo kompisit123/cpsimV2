@@ -22,6 +22,10 @@ export const useChargePointStore = defineStore('chargePoints', () => {
     initialSoC: 10,
     targetSoC: 80,
     batteryCapacityKwh: 60,
+    maxEvPowerKw: 350, // No EV limit by default (charger power applies)
+    startDelaySec: 5,
+    firstMeterValueDelaySec: 5,
+    meterValueIntervalSec: 5,
   };
 
   // Computed
@@ -204,7 +208,8 @@ export const useChargePointStore = defineStore('chargePoints', () => {
         const configs: ChargePointConfig[] = JSON.parse(saved);
         for (const config of configs) {
           if (!chargePoints.value.has(config.id)) {
-            addChargePoint(config);
+            // Merge defaults so configs saved before new fields existed still work
+            addChargePoint({ ...defaultConfig, ...config });
           }
         }
       } catch (error) {

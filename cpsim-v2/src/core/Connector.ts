@@ -1,5 +1,5 @@
-import type { ConnectorStatus } from '../types/ocpp';
-import type { ConnectorState, MeterSampling } from '../types/chargepoint';
+import type { ConnectorStatus, SuspendKind, ChargePointErrorCode } from '../types/ocpp';
+import type { ConnectorState, MeterSampling, VehicleProfile } from '../types/chargepoint';
 import { MeterValueSampling } from './MeterValueSampling';
 
 export class Connector {
@@ -13,9 +13,13 @@ export class Connector {
   private _meterStart: number | null = null;
   private _countdownSeconds: number | null = null;
   private _targetSoC: number = 100;
+  private _suspendKind: SuspendKind | null = null;
+  private _warningCode: ChargePointErrorCode | null = null;
+  private _vehicle: VehicleProfile | null = null;
 
   private meterSampling: MeterValueSampling;
   private meterValueInterval: ReturnType<typeof setInterval> | null = null;
+  private meterValueTimeout: ReturnType<typeof setTimeout> | null = null;
   private countdownInterval: ReturnType<typeof setInterval> | null = null;
 
   private onStatusChange: ((connectorId: number, status: ConnectorStatus) => void) | null = null;
@@ -26,12 +30,11 @@ export class Connector {
   constructor(
     id: number,
     chargePointId: string,
-    batteryCapacityKwh: number = 60,
-    meterValueIntervalSec: number = 5
+    batteryCapacityKwh: number = 60
   ) {
     this.id = id;
     this.chargePointId = chargePointId;
-    this.meterSampling = new MeterValueSampling(chargePointId, id, batteryCapacityKwh, meterValueIntervalSec);
+    this.meterSampling = new MeterValueSampling(chargePointId, id, batteryCapacityKwh);
   }
 
   // Getters
@@ -91,6 +94,9 @@ export class Connector {
       meterSampling: this.meterSampling.getMeterSampledValue(),
       countdownSeconds: this._countdownSeconds,
       targetSoC: this._targetSoC,
+      suspendKind: this._suspendKind,
+      warningCode: this._warningCode,
+      vehicle: this._vehicle,
     };
   }
 
@@ -101,44 +107,71 @@ export class Connector {
   }
 
   // Plug In / Out simulation
-  public plugIn(): void {
+  public plugIn(vehicle?: VehicleProfile): void {
     if (this._status === 'Available') {
+      if (vehicle) this.setVehicle(vehicle);
       this.setStatus('Preparing');
     }
   }
 
-  public plugOut(): boolean {
-    if (this._status === 'Finishing' || this._status === 'Faulted') {
-      this.setStatus('Available');
-      return true;
-    }
-    return false;
+  public get vehicle(): VehicleProfile | null {
+    return this._vehicle;
   }
 
+  private setVehicle(vehicle: VehicleProfile): void {
+    this._vehicle = vehicle;
+    this.meterSampling.setBatteryCapacity(vehicle.batteryCapacityKwh);
+  }
+
+  public plugOut(): boolean {
+    if (!this.canPlugOut()) return false;
+    this._vehicle = null;
+    this.setStatus('Available');
+    return true;
+  }
+
+  // Preparing without a transaction means the EV is plugged in but nothing started yet
   public canPlugOut(): boolean {
-    return this._status === 'Finishing' || this._status === 'Faulted';
+    return (
+      this._status === 'Finishing' ||
+      this._status === 'Faulted' ||
+      (this._status === 'Preparing' && !this._isCharging)
+    );
   }
 
   // Transaction management
   public startTransaction(
     idTag: string,
     transactionId: number,
-    initialSoC: number,
-    targetSoC: number,
+    vehicle: VehicleProfile,
     powerKw: number,
+    startDelaySec: number,
     onChargingStart: () => void
   ): void {
+    this.setVehicle(vehicle);
+    const { initialSoC, targetSoC } = vehicle;
     this._idTag = idTag;
     this._transactionId = transactionId;
     this._isCharging = true;
+    this._suspendKind = null;
+    this._warningCode = null;
     this._meterStart = Math.floor(this.meterSampling.EnergyActive);
     this._targetSoC = Math.min(Math.max(targetSoC, initialSoC), 100);
 
     // Reset meter sampling with initial values
-    this.meterSampling.reset(initialSoC, powerKw);
+    this.meterSampling.reset(initialSoC, powerKw, Math.min(powerKw, vehicle.maxPowerKw));
+
+    // No delay configured: go to Charging immediately
+    const delaySec = Math.max(0, Math.floor(startDelaySec));
+    if (delaySec === 0) {
+      this._countdownSeconds = null;
+      this.setStatus('Charging');
+      onChargingStart();
+      return;
+    }
 
     // Start countdown
-    this._countdownSeconds = 5;
+    this._countdownSeconds = delaySec;
     this.onCountdownTick?.(this.id, this._countdownSeconds);
 
     this.countdownInterval = setInterval(() => {
@@ -155,7 +188,9 @@ export class Connector {
     }, 1000);
   }
 
-  public stopTransaction(): { meterStop: number; idTag: string | null; transactionId: number | null } {
+  public stopTransaction(
+    finalStatus: ConnectorStatus = 'Finishing'
+  ): { meterStop: number; idTag: string | null; transactionId: number | null } {
     const result = {
       meterStop: Math.floor(this.meterSampling.EnergyActive),
       idTag: this._idTag,
@@ -166,11 +201,13 @@ export class Connector {
     this.clearCountdown();
 
     this._isCharging = false;
+    this._suspendKind = null;
+    this._warningCode = null;
     this._idTag = null;
     this._transactionId = null;
     this._meterStart = null;
 
-    this.setStatus('Finishing');
+    this.setStatus(finalStatus);
 
     return result;
   }
@@ -183,19 +220,72 @@ export class Connector {
       this.stopMeterValueSending();
       this.clearCountdown();
       this._isCharging = false;
+      this._suspendKind = null;
     }
+    this._warningCode = null;
 
     this.setStatus('Faulted');
 
     return { wasCharging, transactionId };
   }
 
+  // Suspend / resume during a charging session
+  public get suspendKind(): SuspendKind | null {
+    return this._suspendKind;
+  }
+
+  public suspend(kind: SuspendKind): boolean {
+    if (!this._isCharging || this._status !== 'Charging') return false;
+    this._suspendKind = kind;
+    this.setStatus(kind === 'EV' ? 'SuspendedEV' : 'SuspendedEVSE');
+    return true;
+  }
+
+  // Non-fatal error reported while the session continues (status unchanged)
+  public get warningCode(): ChargePointErrorCode | null {
+    return this._warningCode;
+  }
+
+  public canWarn(): boolean {
+    return this._isCharging &&
+      (this._status === 'Charging' || this._status === 'SuspendedEV' || this._status === 'SuspendedEVSE');
+  }
+
+  public setWarning(code: ChargePointErrorCode): boolean {
+    if (!this.canWarn()) return false;
+    this._warningCode = code === 'NoError' ? null : code;
+    return true;
+  }
+
+  public clearWarning(): boolean {
+    if (this._warningCode === null) return false;
+    this._warningCode = null;
+    return true;
+  }
+
+  public resume(): boolean {
+    if (!this._isCharging || this._suspendKind === null) return false;
+    this._suspendKind = null;
+    this.setStatus('Charging');
+    return true;
+  }
+
   // Meter value management
-  public startMeterValueSending(powerKw: number, intervalMs: number, onMeterValue: () => void): void {
+  public startMeterValueSending(
+    powerKw: number,
+    intervalSec: number,
+    firstDelaySec: number,
+    onMeterValue: () => void
+  ): void {
     this.stopMeterValueSending();
 
-    this.meterValueInterval = setInterval(() => {
-      this.meterSampling.updateMeterSampledValue(powerKw);
+    const tick = (elapsedSec: number) => {
+      // Suspended by EV: power is offered but not drawn. Suspended by EVSE: nothing offered.
+      const offeredKw = this._suspendKind === 'EVSE' ? 0 : powerKw;
+      // The EV draws at most its own max power, even if the charger offers more
+      const evLimitKw = this._vehicle?.maxPowerKw ?? powerKw;
+      const activeKw = this._suspendKind === null ? Math.min(powerKw, evLimitKw) : 0;
+      this.meterSampling.updateMeterSampledValue(offeredKw, activeKw, elapsedSec);
       this.onMeterValue?.(this.id, this.meterSampling.getMeterSampledValue());
       onMeterValue();
 
@@ -203,18 +293,25 @@ export class Connector {
       if (this.meterSampling.SoC >= this._targetSoC) {
         this.onTargetReached?.(this.id);
       }
-    }, intervalMs);
+    };
+
+    // First MeterValues after firstDelaySec, then every intervalSec
+    this.meterValueTimeout = setTimeout(() => {
+      this.meterValueTimeout = null;
+      tick(firstDelaySec);
+      this.meterValueInterval = setInterval(() => tick(intervalSec), intervalSec * 1000);
+    }, firstDelaySec * 1000);
   }
 
   public stopMeterValueSending(): void {
+    if (this.meterValueTimeout) {
+      clearTimeout(this.meterValueTimeout);
+      this.meterValueTimeout = null;
+    }
     if (this.meterValueInterval) {
       clearInterval(this.meterValueInterval);
       this.meterValueInterval = null;
     }
-  }
-
-  public updateMeterValue(powerKw: number): void {
-    this.meterSampling.updateMeterSampledValue(powerKw);
   }
 
   private clearCountdown(): void {

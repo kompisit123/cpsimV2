@@ -9,6 +9,17 @@ export interface MeterSampling {
   PowerOffered: number;
 }
 
+export const MAX_CONNECTORS = 12;
+
+// The EV plugged into a connector
+export interface VehicleProfile {
+  name: string; // Preset name, or 'Custom'
+  batteryCapacityKwh: number;
+  initialSoC: number;
+  targetSoC: number;
+  maxPowerKw: number; // Highest power the EV accepts; actual power is min(charger, EV)
+}
+
 export interface ConnectorConfig {
   id: number;
   chargePointId: string;
@@ -24,6 +35,9 @@ export interface ConnectorState {
   meterSampling: MeterSampling;
   countdownSeconds: number | null;
   targetSoC: number; // Target SoC for this session
+  suspendKind: 'EV' | 'EVSE' | null; // Set while the user-triggered suspend is active
+  warningCode: string | null; // Non-fatal errorCode being reported while the status is unchanged
+  vehicle: VehicleProfile | null; // EV currently plugged into this connector
 }
 
 export interface ChargePointConfig {
@@ -37,7 +51,11 @@ export interface ChargePointConfig {
   chargingPowerKw: number;
   initialSoC: number;
   targetSoC: number; // Target SoC to stop charging
-  batteryCapacityKwh: number;
+  batteryCapacityKwh: number; // Default EV: used when no EV was chosen at plug-in (e.g. RemoteStartTransaction)
+  maxEvPowerKw: number; // Default EV max power
+  startDelaySec: number; // Delay from StartTransaction accepted until status Charging
+  firstMeterValueDelaySec: number; // Delay from status Charging until first MeterValues
+  meterValueIntervalSec: number; // Interval between MeterValues (MeterValueSampleInterval)
 }
 
 export interface ChargePointState {

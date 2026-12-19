@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import type { ChargePointConfig } from '../types/chargepoint';
+import { MAX_CONNECTORS } from '../types/chargepoint';
+
+function clampConnectors(value: number): number {
+  return Math.min(MAX_CONNECTORS, Math.max(1, Math.floor(value) || 1));
+}
 
 const props = defineProps<{
   defaultConfig: Omit<ChargePointConfig, 'id'>;
@@ -24,6 +29,10 @@ const chargingPowerKw = ref(props.defaultConfig.chargingPowerKw);
 const initialSoC = ref(props.defaultConfig.initialSoC);
 const targetSoC = ref(props.defaultConfig.targetSoC);
 const batteryCapacityKwh = ref(props.defaultConfig.batteryCapacityKwh);
+const maxEvPowerKw = ref(props.defaultConfig.maxEvPowerKw);
+const startDelaySec = ref(props.defaultConfig.startDelaySec);
+const firstMeterValueDelaySec = ref(props.defaultConfig.firstMeterValueDelaySec);
+const meterValueIntervalSec = ref(props.defaultConfig.meterValueIntervalSec);
 
 // Bulk mode
 const bulkPrefix = ref('CP-');
@@ -49,11 +58,15 @@ function handleAddSingle() {
     endpointUrl: endpointUrl.value,
     vendor: vendor.value,
     model: model.value,
-    connectorCount: connectorCount.value,
+    connectorCount: clampConnectors(connectorCount.value),
     chargingPowerKw: chargingPowerKw.value,
     initialSoC: initialSoC.value,
     targetSoC: targetSoC.value,
     batteryCapacityKwh: batteryCapacityKwh.value,
+    maxEvPowerKw: maxEvPowerKw.value,
+    startDelaySec: startDelaySec.value,
+    firstMeterValueDelaySec: firstMeterValueDelaySec.value,
+    meterValueIntervalSec: meterValueIntervalSec.value,
   };
   emit('add', config);
 }
@@ -63,11 +76,15 @@ function handleAddBulk() {
     endpointUrl: endpointUrl.value,
     vendor: vendor.value,
     model: model.value,
-    connectorCount: bulkConnectorCount.value,
+    connectorCount: clampConnectors(bulkConnectorCount.value),
     chargingPowerKw: chargingPowerKw.value,
     initialSoC: initialSoC.value,
     targetSoC: targetSoC.value,
     batteryCapacityKwh: batteryCapacityKwh.value,
+    maxEvPowerKw: maxEvPowerKw.value,
+    startDelaySec: startDelaySec.value,
+    firstMeterValueDelaySec: firstMeterValueDelaySec.value,
+    meterValueIntervalSec: meterValueIntervalSec.value,
   };
   emit('addBulk', bulkPrefix.value, bulkCount.value, bulkStartIndex.value, baseConfig);
 }
@@ -117,7 +134,7 @@ function handleAddBulk() {
           </div>
           <div class="form-group">
             <label>Connectors per CP</label>
-            <input v-model.number="bulkConnectorCount" type="number" min="1" max="20" />
+            <input v-model.number="bulkConnectorCount" type="number" min="1" :max="MAX_CONNECTORS" />
           </div>
           <div class="preview">
             Preview: {{ bulkPreview }}
@@ -148,15 +165,25 @@ function handleAddBulk() {
           <div class="form-row">
             <div class="form-group" v-if="mode === 'single'">
               <label>Connectors</label>
-              <input v-model.number="connectorCount" type="number" min="1" max="20" />
+              <input v-model.number="connectorCount" type="number" min="1" :max="MAX_CONNECTORS" />
             </div>
             <div class="form-group">
               <label>Power (kW)</label>
               <input v-model.number="chargingPowerKw" type="number" min="1" max="350" />
             </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>Default EV</h3>
+          <div class="form-row">
             <div class="form-group">
               <label>Battery (kWh)</label>
               <input v-model.number="batteryCapacityKwh" type="number" min="1" />
+            </div>
+            <div class="form-group">
+              <label>Max EV power (kW)</label>
+              <input v-model.number="maxEvPowerKw" type="number" min="1" />
             </div>
           </div>
           <div class="form-row">
@@ -169,7 +196,27 @@ function handleAddBulk() {
               <input v-model.number="targetSoC" type="number" min="1" max="100" />
             </div>
           </div>
-          <p class="hint">EV will disconnect automatically when Target SoC is reached</p>
+          <p class="hint">Used when no EV is chosen at Plug In (e.g. RemoteStartTransaction). Each connector can use a different EV when plugging in.</p>
+          <p class="hint">Actual charging power = the lower of charger Power and Max EV power. EV disconnects automatically at Target SoC.</p>
+        </div>
+
+        <div class="form-section">
+          <h3>Timing (seconds)</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Start delay</label>
+              <input v-model.number="startDelaySec" type="number" min="0" />
+            </div>
+            <div class="form-group">
+              <label>First MeterValues delay</label>
+              <input v-model.number="firstMeterValueDelaySec" type="number" min="0" />
+            </div>
+            <div class="form-group">
+              <label>MeterValues interval</label>
+              <input v-model.number="meterValueIntervalSec" type="number" min="1" />
+            </div>
+          </div>
+          <p class="hint">Start delay: StartTransaction accepted → StatusNotification(Charging). First MeterValues delay: Charging → first MeterValues.</p>
         </div>
       </div>
 

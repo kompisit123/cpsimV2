@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import type { ChargePointState, ChargePointConfig } from '../types/chargepoint';
+import type { ChargePointState, ChargePointConfig, VehicleProfile } from '../types/chargepoint';
+import type { ChargePointErrorCode, SuspendKind } from '../types/ocpp';
 import { useChargePointStore } from '../stores/chargePointStore';
 import ConnectorCard from './ConnectorCard.vue';
 import EditChargePointModal from './EditChargePointModal.vue';
@@ -52,10 +53,19 @@ async function handleConnect() {
   }
 }
 
-function handlePlugIn(connectorId: number) {
+function handlePlugIn(connectorId: number, vehicle: VehicleProfile) {
   const cp = store.getChargePoint(props.state.id);
-  cp?.plugIn(connectorId);
+  cp?.plugIn(connectorId, vehicle);
 }
+
+// Pre-fills the Plug In form with the charge point's Default EV
+const defaultVehicle = computed<VehicleProfile>(() => ({
+  name: 'Default EV',
+  batteryCapacityKwh: props.state.config.batteryCapacityKwh,
+  initialSoC: props.state.config.initialSoC,
+  targetSoC: props.state.config.targetSoC,
+  maxPowerKw: props.state.config.maxEvPowerKw ?? 350,
+}));
 
 function handlePlugOut(connectorId: number) {
   const cp = store.getChargePoint(props.state.id);
@@ -72,9 +82,29 @@ async function handleStopTransaction(connectorId: number) {
   await cp?.stopTransaction(connectorId);
 }
 
-async function handleTriggerFault(connectorId: number) {
+async function handleTriggerFault(connectorId: number, errorCode: ChargePointErrorCode) {
   const cp = store.getChargePoint(props.state.id);
-  await cp?.triggerFault(connectorId);
+  await cp?.triggerFault(connectorId, errorCode);
+}
+
+function handleSuspend(connectorId: number, kind: SuspendKind) {
+  const cp = store.getChargePoint(props.state.id);
+  cp?.suspendCharging(connectorId, kind);
+}
+
+function handleWarn(connectorId: number, errorCode: ChargePointErrorCode) {
+  const cp = store.getChargePoint(props.state.id);
+  cp?.sendWarning(connectorId, errorCode);
+}
+
+function handleClearWarn(connectorId: number) {
+  const cp = store.getChargePoint(props.state.id);
+  cp?.clearWarning(connectorId);
+}
+
+function handleResume(connectorId: number) {
+  const cp = store.getChargePoint(props.state.id);
+  cp?.resumeCharging(connectorId);
 }
 
 function handleEditSave(config: Partial<ChargePointConfig>) {
@@ -128,12 +158,17 @@ function handleEditSave(config: Partial<ChargePointConfig>) {
           :connector="connector"
           :charge-point-id="state.id"
           :charging-power-kw="state.config.chargingPowerKw"
+          :default-vehicle="defaultVehicle"
           v-model:rfid-tag="rfidTags[connector.id]"
           @plug-in="handlePlugIn"
           @plug-out="handlePlugOut"
           @rfid-scan="handleRfidScan"
           @stop-transaction="handleStopTransaction"
           @trigger-fault="handleTriggerFault"
+          @suspend="handleSuspend"
+          @resume="handleResume"
+          @warn="handleWarn"
+          @clear-warn="handleClearWarn"
         />
       </div>
     </div>
